@@ -1,0 +1,228 @@
+import { db, firebaseConfigured } from "./firebase.js";
+import {
+  addDoc, collection, doc, getDoc, getDocs, query, where, serverTimestamp, setDoc
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+const MAX_IMAGE_BYTES = 350 * 1024; // Keep Base64 document safely below Firestore's 1 MiB document limit.
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+function showError(id, message) {
+  const el = $(id);
+  el.textContent = message;
+  el.classList.remove("d-none");
+}
+function clearError(id) { const el = $(id); if (el) { el.textContent = ""; el.classList.add("d-none"); } }
+function showModal(id) { bootstrap.Modal.getOrCreateInstance($(id)).show(); }
+function setBusy(button, busy, label) {
+  button.disabled = busy;
+  button.innerHTML = busy ? '<span class="spinner-border spinner-border-sm me-2"></span>Submitting...' : label;
+}
+function clean(value) { return String(value ?? "").trim(); }
+
+async function loadPublicSettings() {
+  if (!firebaseConfigured) return {};
+  try {
+    const snap = await getDoc(doc(db, "siteSettings", "public"));
+    return snap.exists() ? snap.data() : {};
+  } catch (error) {
+    console.warn("Could not load public payment settings:", error);
+    return {};
+  }
+}
+
+function readImage(file, maxDimension, quality) {
+  return new Promise((resolve, reject) => {
+    if (!file || !ALLOWED_TYPES.includes(file.type)) return reject(new Error("Please select a JPG, PNG or WebP image."));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected image."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Selected file is not a valid image."));
+      image.onload = () => {
+        const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        let dataUrl = canvas.toDataURL("image/webp", quality);
+        if (dataUrl.length > MAX_IMAGE_BYTES * 1.38) {
+          dataUrl = canvas.toDataURL("image/jpeg", Math.max(.45, quality - .15));
+        }
+        if (dataUrl.length > MAX_IMAGE_BYTES * 1.38) return reject(new Error("Image is too large after compression. Choose a smaller image."));
+        resolve(dataUrl);
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function previewInput(inputId, previewId, dimension = 600) {
+  const input = $(inputId);
+  if (!input) return;
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    const preview = $(previewId);
+    if (!file) { preview.classList.add("d-none"); return; }
+    try {
+      const dataUrl = await readImage(file, dimension, .72);
+      preview.src = dataUrl;
+      preview.classList.remove("d-none");
+    } catch (err) {
+      input.value = "";
+      preview.classList.add("d-none");
+      alert(err.message);
+    }
+  });
+}
+
+function registrationCode(prefix, docId) {
+  return `${prefix}-${docId.slice(-8).toUpperCase()}`;
+}
+
+async function ensureTransactionNotDuplicate(transactionId) {
+  // Client-side duplicate check is helpful UX, but is not race-proof without trusted server-side enforcement.
+  const q = query(collection(db, "players"), where("transactionIdNormalized", "==", transactionId.toLowerCase()));
+  const snap = await getDocs(q);
+  return snap.empty;
+}
+
+async function initPlayerForm() {
+  const form = $("playerForm");
+  if (!form) return;
+  previewInput("playerPhoto", "photoPreview", 720);
+  const settings = await loadPublicSettings();
+  let cricketQr = settings.cricketQrDataUrl || null, volleyballQr = settings.volleyballQrDataUrl || null;
+  if (firebaseConfigured) { try { const [cq,vq] = await Promise.all([getDoc(doc(db,"siteAssets","cricketQr")),getDoc(doc(db,"siteAssets","volleyballQr"))]); if(cq.exists()) cricketQr=cq.data().dataUrl; if(vq.exists()) volleyballQr=vq.data().dataUrl; } catch(e) { console.warn("QR asset lookup failed",e); } }
+  const category = $("category");
+  const requestedCategory = new URLSearchParams(location.search).get("category");
+  if (["cricket", "volleyball"].includes(requestedCategory)) category.value = requestedCategory;
+
+  function updatePayment() {
+    const value = category.value;
+    const isCricket = value === "cricket";
+    $("feeAmount").textContent = value ? `₹${Number(isCricket ? settings.cricketRegistrationFee ?? 200 : settings.volleyballRegistrationFee ?? 150).toLocaleString("en-IN")}` : "Select a category";
+    const qr = isCricket ? cricketQr : volleyballQr;
+    const instructions = isCricket ? settings.cricketPaymentInstructions : settings.volleyballPaymentInstructions;
+    $("paymentInstructions").textContent = instructions || "Please scan the official QR code and pay the exact registration fee. If no QR is displayed, contact the club admin before paying.";
+    if (qr && /^data:image\/(png|jpeg|webp);base64,/.test(qr)) {
+      $("paymentQr").src = qr;
+      $("paymentQr").classList.remove("d-none");
+      $("qrPlaceholder").classList.add("d-none");
+    } else {
+      $("paymentQr").classList.add("d-none");
+      $("qrPlaceholder").classList.remove("d-none");
+    }
+  }
+  category.addEventListener("change", updatePayment);
+  updatePayment();
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearError("formError");
+    if (!form.reportValidity()) return;
+    if (!firebaseConfigured) return showError("formError", "Firebase is not configured yet. Add your Firebase Web App settings in firebase.js before accepting registrations.");
+    const button = $("submitPlayer");
+    setBusy(button, true, "SUBMIT PLAYER REGISTRATION");
+    try {
+      const name = clean($("fullName").value);
+      const jerseyNumber = Number($("jerseyNumber").value);
+      const selectedCategory = category.value;
+      const mobile = clean($("mobile").value).replace(/\D/g, "");
+      const village = clean($("village").value);
+      const transactionId = clean($("transactionId").value);
+      if (!/^\d{10}$/.test(mobile)) throw new Error("Enter a valid 10-digit mobile number.");
+      if (!Number.isInteger(jerseyNumber) || jerseyNumber < 0 || jerseyNumber > 999) throw new Error("Enter a valid jersey number from 0 to 999.");
+      if (!transactionId) throw new Error("Enter the payment transaction ID.");
+      const photoFile = $("playerPhoto").files[0];
+      const proofFile = $("paymentScreenshot").files[0];
+      if (!photoFile || !proofFile) throw new Error("Upload both the player photo and payment screenshot.");
+      const [playerPhotoData, paymentProofData] = await Promise.all([
+        readImage(photoFile, 720, .72),
+        readImage(proofFile, 1000, .65)
+      ]);
+      const isUnique = await ensureTransactionNotDuplicate(transactionId);
+      if (!isUnique) throw new Error("This transaction ID has already been submitted. Please check the ID or contact the club admin.");
+
+      // Images are kept in separate documents, not embedded in the player record.
+      const photoRef = await addDoc(collection(db, "playerImages"), {
+        dataUrl: playerPhotoData, contentType: playerPhotoData.slice(5, playerPhotoData.indexOf(";")), category: selectedCategory, createdAt: serverTimestamp(), visibility: "pending"
+      });
+      const proofRef = await addDoc(collection(db, "paymentProofs"), {
+        dataUrl: paymentProofData, contentType: paymentProofData.slice(5, paymentProofData.indexOf(";")), category: selectedCategory, createdAt: serverTimestamp()
+      });
+      const fee = Number(selectedCategory === "cricket" ? settings.cricketRegistrationFee ?? 200 : settings.volleyballRegistrationFee ?? 150);
+      const playerRef = doc(collection(db, "players"));
+      const prefix = selectedCategory === "cricket" ? "RGM-CR" : "RGM-VB";
+      const publicRegistrationId = registrationCode(prefix, playerRef.id);
+      await setDoc(playerRef, {
+        registrationId: publicRegistrationId,
+        name, nameLower: name.toLowerCase(), jerseyNumber, category: selectedCategory,
+        mobile, village, imageDocumentId: photoRef.id, paymentProofDocumentId: proofRef.id,
+        transactionId, transactionIdNormalized: transactionId.toLowerCase(),
+        registrationFee: fee, registrationStatus: "PENDING", auctionStatus: "UPCOMING",
+        createdAt: serverTimestamp()
+      });
+      $("generatedId").textContent = publicRegistrationId;
+      form.reset();
+      $("photoPreview").classList.add("d-none");
+      updatePayment();
+      showModal("successModal");
+    } catch (error) {
+      console.error("Player registration failed:", error);
+      showError("formError", error.message || "Registration could not be submitted. Please try again.");
+    } finally {
+      setBusy(button, false, "SUBMIT PLAYER REGISTRATION");
+    }
+  });
+}
+
+async function initOwnerForm() {
+  const form = $("ownerForm");
+  if (!form) return;
+  previewInput("teamLogo", "logoPreview", 500);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearError("ownerError");
+    if (!form.reportValidity()) return;
+    if (!firebaseConfigured) return showError("ownerError", "Firebase is not configured yet. Add your Firebase Web App settings in firebase.js before accepting applications.");
+    const button = $("submitOwner");
+    setBusy(button, true, "SUBMIT OWNER APPLICATION");
+    try {
+      const ownerName = clean($("ownerName").value);
+      const mobile = clean($("ownerMobile").value).replace(/\D/g, "");
+      const email = clean($("ownerEmail").value);
+      const village = clean($("ownerVillage").value);
+      const teamName = clean($("teamName").value);
+      const category = $("ownerCategory").value;
+      if (!/^\d{10}$/.test(mobile)) throw new Error("Enter a valid 10-digit mobile number.");
+      let logoDocumentId = null;
+      const logoFile = $("teamLogo").files[0];
+      if (logoFile) {
+        const logoDataUrl = await readImage(logoFile, 500, .7);
+        const logoRef = await addDoc(collection(db, "teamLogos"), { dataUrl: logoDataUrl, category, createdAt: serverTimestamp(), visibility: "pending" });
+        logoDocumentId = logoRef.id;
+      }
+      const ownerRef = await addDoc(collection(db, "owners"), {
+        ownerName, mobile, email: email || null, village, proposedTeamName: teamName,
+        category, logoDocumentId, approvalStatus: "PENDING", createdAt: serverTimestamp()
+      });
+      $("ownerGeneratedId").textContent = registrationCode("RGM-OWN", ownerRef.id);
+      form.reset();
+      $("logoPreview").classList.add("d-none");
+      showModal("ownerSuccessModal");
+    } catch (error) {
+      console.error("Owner application failed:", error);
+      showError("ownerError", error.message || "Application could not be submitted. Please try again.");
+    } finally {
+      setBusy(button, false, "SUBMIT OWNER APPLICATION");
+    }
+  });
+}
+
+initPlayerForm();
+initOwnerForm();

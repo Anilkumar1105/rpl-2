@@ -1,0 +1,9 @@
+{
+  "name": "rgm-sports-club",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "serve": "python -m http.server 5500"
+  },
+  "description": "RGM Sports Club Bootstrap, Vanilla JavaScript and Firebase application"
+}

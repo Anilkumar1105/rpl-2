@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>RGM SPORTS CLUB – THE GAME BEGINS HERE</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark fixed-top rgm-nav">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="./index.html">
+        <img id="brandLogo" class="brand-logo d-none" alt="RGM Sports Club logo">
+        <span class="brand-mark" id="brandFallback">RGM</span>
+        <span class="brand-name">SPORTS CLUB</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+          <li class="nav-item"><a class="nav-link active" href="#home">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="./player-register.html">Player Registration</a></li><li class="nav-item"><a class="nav-link" href="./registration-status.html">Check Status</a></li>
+          <li class="nav-item"><a class="nav-link" href="./owner-register.html">Owner Registration</a></li>
+          <li class="nav-item"><a class="nav-link" href="./players.html">Registered Players</a></li>
+          <li class="nav-item"><a class="nav-link" href="./cricket-auction.html">Cricket Auction</a></li><li class="nav-item"><a class="nav-link" href="./volleyball-auction.html">Volleyball Auction</a></li><li class="nav-item"><a class="nav-link" href="./auction-results.html">Auction Results</a></li>
+          <li class="nav-item"><a class="nav-link" href="./admin-login.html">Admin</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero-section" id="home">
+      <div class="hero-grid"></div>
+      <div class="stadium-lights"></div>
+      <div class="container position-relative">
+        <div class="row min-vh-100 align-items-center">
+          <div class="col-lg-8 py-5">
+            <div class="eyebrow"><span class="live-dot"></span> THE OFFICIAL SPORTS AUCTION PLATFORM</div>
+            <h1 class="hero-title">THE GAME<br><span>BEGINS HERE.</span></h1>
+            <p class="hero-subtitle">One club. Two sports. Unlimited passion.</p>
+            <div class="sport-tags"><span>CRICKET</span><i class="bi bi-lightning-charge-fill"></i><span>VOLLEYBALL</span></div>
+            <div class="d-flex flex-wrap gap-3 mt-4">
+              <a class="btn btn-orange btn-lg" href="./player-register.html">REGISTER AS PLAYER <i class="bi bi-arrow-up-right"></i></a>
+              <a class="btn btn-outline-light btn-lg" href="./owner-register.html">REGISTER AS OWNER</a>
+            </div>
+            <div class="hero-footnote mt-4"><i class="bi bi-shield-check"></i> Official registrations • Admin-controlled auction</div>
+          </div>
+          <div class="col-lg-4 d-none d-lg-block">
+            <div class="hero-emblem">
+              <div class="emblem-ring"><i class="bi bi-trophy-fill"></i></div>
+              <div class="emblem-caption">RGM<br><strong>CHAMPIONSHIP</strong></div>
+              <div class="emblem-line"></div>
+              <div class="emblem-year">SEASON 2026–27</div>
+            </div>
+          </div>
+        </div>
+        <a class="scroll-cue" href="#sports"><span></span> SCROLL TO EXPLORE</a>
+      </div>
+    </section>
+
+    <section class="stats-strip">
+      <div class="container">
+        <div class="row g-3 text-center">
+          <div class="col-6 col-md-3"><div class="stat"><strong id="statCricket">—</strong><span>CRICKET PLAYERS</span></div></div>
+          <div class="col-6 col-md-3"><div class="stat"><strong id="statVolleyball">—</strong><span>VOLLEYBALL PLAYERS</span></div></div>
+          <div class="col-6 col-md-3"><div class="stat"><strong>₹1,00,000</strong><span>TEAM PURSE</span></div></div>
+          <div class="col-6 col-md-3"><div class="stat"><strong>10</strong><span>PLAYERS PER SET</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-pad" id="sports">
+      <div class="container">
+        <div class="section-heading text-center">
+          <span class="section-kicker">CHOOSE YOUR GAME</span>
+          <h2>ENTER THE <span>ARENA</span></h2>
+          <p>Choose your category and become part of the RGM Sports Club season.</p>
+        </div>
+        <div class="row g-4 mt-3">
+          <div class="col-md-6">
+            <article class="sport-card cricket-card">
+              <div class="sport-card-icon"><i class="bi bi-trophy-fill"></i></div>
+              <span class="card-overline">POWER • PRECISION • PASSION</span>
+              <h3>CRICKET</h3>
+              <p>Build your squad. Own the game. Fight for the title.</p>
+              <div class="fee-line"><span>PLAYER REGISTRATION</span><strong id="cricketFee">₹200</strong></div>
+              <a href="./player-register.html?category=cricket" class="btn btn-orange">REGISTER FOR CRICKET <i class="bi bi-arrow-right"></i></a>
+            </article>
+          </div>
+          <div class="col-md-6">
+            <article class="sport-card volleyball-card">
+              <div class="sport-card-icon"><i class="bi bi-volleyball"></i></div>
+              <span class="card-overline">TEAMWORK • ENERGY • VICTORY</span>
+              <h3>VOLLEYBALL</h3>
+              <p>Rise together. Play with heart. Make every point count.</p>
+              <div class="fee-line"><span>PLAYER REGISTRATION</span><strong id="volleyballFee">₹150</strong></div>
+              <a href="./player-register.html?category=volleyball" class="btn btn-orange">REGISTER FOR VOLLEYBALL <i class="bi bi-arrow-right"></i></a>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section section-pad">
+      <div class="container">
+        <div class="row align-items-center g-5">
+          <div class="col-lg-6">
+            <span class="section-kicker">ABOUT THE CLUB</span>
+            <h2 class="display-title">MORE THAN A GAME.<br><span>IT'S OUR CULTURE.</span></h2>
+            <p class="muted-copy">RGM Sports Club brings players, teams and sports lovers together through professionally managed cricket and volleyball tournaments. Register, get verified and be part of the auction season.</p>
+            <a href="./players.html" class="text-link">EXPLORE REGISTERED PLAYERS <i class="bi bi-arrow-up-right"></i></a>
+          </div>
+          <div class="col-lg-6">
+            <div class="about-feature-grid">
+              <div class="feature-box"><i class="bi bi-people-fill"></i><strong>PLAYER FIRST</strong><span>Transparent registration process</span></div>
+              <div class="feature-box"><i class="bi bi-clipboard2-check-fill"></i><strong>VERIFIED</strong><span>Admin-reviewed registrations</span></div>
+              <div class="feature-box"><i class="bi bi-currency-rupee"></i><strong>LIVE AUCTION</strong><span>Controlled team purse management</span></div>
+              <div class="feature-box"><i class="bi bi-trophy-fill"></i><strong>CHAMPIONSHIP</strong><span>One season. Big memories.</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-pad">
+      <div class="container">
+        <div class="section-heading text-center">
+          <span class="section-kicker">FOLLOW THE ACTION</span>
+          <h2>THE AUCTION <span>ARENA</span></h2>
+          <p>Track the player pool and official auction outcomes.</p>
+        </div>
+        <div class="row g-3 mt-3">
+          <div class="col-md-4"><a class="quick-card" href="./players.html"><i class="bi bi-person-lines-fill"></i><strong>REGISTERED PLAYERS</strong><span>Browse approved players</span><i class="bi bi-arrow-up-right arrow"></i></a></div>
+          <div class="col-md-4"><a class="quick-card" href="./auction-results.html"><i class="bi bi-graph-up-arrow"></i><strong>AUCTION RESULTS</strong><span>View sold and unsold players</span><i class="bi bi-arrow-up-right arrow"></i></a></div>
+          <div class="col-md-4"><a class="quick-card" href="./team-squads.html"><i class="bi bi-shield-fill"></i><strong>TEAM SQUADS</strong><span>Explore team line-ups</span><i class="bi bi-arrow-up-right arrow"></i></a></div>
+        </div>
+        <div class="auction-status mt-4">
+          <div><span class="live-dot"></span><strong>AUCTION STATUS</strong><p id="auctionStatus">Registration and auction updates will appear here.</p></div>
+          <div class="d-flex flex-wrap gap-2"><a href="./cricket-auction.html" class="btn btn-outline-light">CRICKET LIVE</a><a href="./volleyball-auction.html" class="btn btn-outline-light">VOLLEYBALL LIVE</a><a href="./auction-results.html" class="btn btn-outline-light">VIEW RESULTS</a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container d-flex flex-column flex-md-row justify-content-between gap-3">
+      <div><strong>RGM SPORTS CLUB</strong><p>THE GAME BEGINS HERE.</p></div>
+      <div class="footer-links"><a href="./player-register.html">Player Registration</a><a href="./owner-register.html">Owner Registration</a><a href="./admin-login.html">Admin Login</a></div>
+      <div class="copyright">© <span id="year"></span> RGM Sports Club. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <div class="toast-container position-fixed bottom-0 end-0 p-3"><div id="appToast" class="toast text-bg-dark" role="status"><div class="toast-body" id="toastMessage"></div></div></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

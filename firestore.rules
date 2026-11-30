@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signedIn(){return request.auth != null;}
+  function adminDoc(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));}
+  function role(){return adminDoc() ? get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role : 'none';}
+  function activeAdmin(){return adminDoc() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;}
+  function canManage(c){return activeAdmin() && (role() == 'super' || role() == c);}
+  function validCategory(c){return c in ['cricket','volleyball'];}
+  match /admins/{uid}{allow read: if signedIn() && request.auth.uid==uid; allow write: if false;}
+  match /siteSettings/{id}{allow read: if id=='public'; allow write: if activeAdmin();}
+  match /siteAssets/{assetId}{allow read: if true; allow write: if activeAdmin();}
+  match /players/{id}{
+   allow read: if activeAdmin() && canManage(resource.data.category);
+   allow create: if request.resource.data.category in ['cricket','volleyball']
+    && request.resource.data.registrationStatus=='PENDING'
+    && request.resource.data.auctionStatus=='UPCOMING'
+    && request.resource.data.name is string && request.resource.data.name.size()>=2 && request.resource.data.name.size()<=70
+    && request.resource.data.jerseyNumber is int && request.resource.data.jerseyNumber>=0 && request.resource.data.jerseyNumber<=999
+    && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10}$')
+    && request.resource.data.transactionId is string && request.resource.data.transactionId.size()>=4 && request.resource.data.transactionId.size()<=100
+    && request.resource.data.registrationFee is number && request.resource.data.registrationFee > 0 && request.resource.data.registrationFee <= 10000;
+   allow update: if activeAdmin() && canManage(resource.data.category) && canManage(request.resource.data.category);
+   allow delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /publicPlayers/{id}{allow read: if true; allow create,update: if activeAdmin() && canManage(request.resource.data.category); allow delete: if activeAdmin() && canManage(resource.data.category);}
+  match /publicTeams/{id}{allow read: if true; allow create,update: if activeAdmin() && canManage(request.resource.data.category); allow delete: if activeAdmin() && canManage(resource.data.category);}
+  match /currentAuction/{category}{allow read: if true; allow write: if activeAdmin() && canManage(category);}
+  match /owners/{id}{
+   allow create: if validCategory(request.resource.data.category) && request.resource.data.approvalStatus=='PENDING'
+    && request.resource.data.ownerName is string && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10}$');
+   allow read,update,delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /teams/{id}{
+   allow read: if activeAdmin() && canManage(resource.data.category);
+   allow create: if activeAdmin() && canManage(request.resource.data.category)
+    && request.resource.data.initialPurse==100000 && request.resource.data.remainingPurse==100000;
+   allow update: if activeAdmin() && canManage(resource.data.category) && canManage(request.resource.data.category);
+   allow delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /playerImages/{id}{
+   allow create: if request.resource.data.dataUrl is string && request.resource.data.dataUrl.size()<480000 && validCategory(request.resource.data.category);
+   allow read: if (activeAdmin() && canManage(resource.data.category)) || resource.data.visibility == 'approved';
+   allow update,delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /paymentProofs/{id}{
+   allow create: if request.resource.data.dataUrl is string && request.resource.data.dataUrl.size()<480000 && validCategory(request.resource.data.category);
+   allow read,update,delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /teamLogos/{id}{
+   allow create: if request.resource.data.dataUrl is string && request.resource.data.dataUrl.size()<480000 && validCategory(request.resource.data.category) && (request.resource.data.visibility=='pending' || (activeAdmin() && canManage(request.resource.data.category) && request.resource.data.visibility=='approved'));
+   allow read: if (activeAdmin() && canManage(resource.data.category)) || resource.data.visibility=='approved';
+   allow update,delete: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /auctionSets/{id}{
+   allow read: if activeAdmin() && canManage(resource.data.category);
+   allow create: if activeAdmin() && canManage(request.resource.data.category);
+   allow delete: if activeAdmin() && canManage(resource.data.category);
+   allow update: if activeAdmin() && canManage(resource.data.category);
+  }
+  match /auctionTransactions/{id}{
+   allow read: if activeAdmin() && canManage(resource.data.category);
+   allow create: if activeAdmin() && canManage(request.resource.data.category);
+   allow update,delete: if false;
+  }
+  match /auctionReversals/{id}{
+   allow read: if activeAdmin() && canManage(resource.data.category);
+   allow create: if activeAdmin() && canManage(request.resource.data.category);
+   allow update,delete: if false;
+  }
+  match /{document=**}{allow read,write:if false;}
+ }
+}

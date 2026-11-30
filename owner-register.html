@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner Registration | RGM Sports Club</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head><body class="form-page">
+<nav class="navbar navbar-expand-lg navbar-dark rgm-nav"><div class="container"><a class="navbar-brand d-flex align-items-center gap-2" href="./index.html"><span class="brand-mark">RGM</span><span class="brand-name">SPORTS CLUB</span></a><a class="btn btn-sm btn-outline-light" href="./index.html"><i class="bi bi-arrow-left"></i> Home</a></div></nav>
+<main class="container form-shell">
+<div class="form-intro"><span class="section-kicker">BUILD YOUR FRANCHISE</span><h1>OWNER <span>REGISTRATION</span></h1><p>Submit your franchise details. The RGM Sports Club team will review your application and contact you.</p></div>
+<div class="row g-4"><div class="col-lg-8">
+<form id="ownerForm" class="form-panel" novalidate>
+<div class="form-section-title"><span>01</span> OWNER DETAILS</div>
+<div class="row g-3">
+<div class="col-md-6"><label class="form-label" for="ownerName">Owner name *</label><input class="form-control" id="ownerName" required maxlength="70" placeholder="Full name"></div>
+<div class="col-md-6"><label class="form-label" for="ownerMobile">Mobile number *</label><input class="form-control" id="ownerMobile" required maxlength="10" minlength="10" inputmode="numeric" placeholder="10-digit mobile number"></div>
+<div class="col-md-6"><label class="form-label" for="ownerEmail">Email address</label><input class="form-control" id="ownerEmail" type="email" maxlength="100" placeholder="Optional email"></div>
+<div class="col-md-6"><label class="form-label" for="ownerVillage">Village / Location *</label><input class="form-control" id="ownerVillage" required maxlength="100" placeholder="Village or location"></div>
+</div>
+<hr class="form-divider">
+<div class="form-section-title"><span>02</span> FRANCHISE DETAILS</div>
+<div class="row g-3">
+<div class="col-md-6"><label class="form-label" for="teamName">Preferred team / franchise name *</label><input class="form-control" id="teamName" required maxlength="60" placeholder="Enter proposed team name"></div>
+<div class="col-md-6"><label class="form-label" for="ownerCategory">Game category *</label><select class="form-select" id="ownerCategory" required><option value="">Choose category</option><option value="cricket">Cricket</option><option value="volleyball">Volleyball</option></select></div>
+<div class="col-12"><label class="form-label" for="teamLogo">Team logo (optional)</label><input class="form-control" id="teamLogo" type="file" accept="image/jpeg,image/png,image/webp"><div class="form-text">Optional. Admin can review and manage team branding after approval.</div><img id="logoPreview" class="upload-preview d-none mt-3" alt="Team logo preview"></div>
+</div>
+<div class="alert alert-info info-dark mt-4"><i class="bi bi-info-circle-fill me-2"></i>Owner registration payment details, if required, will be confirmed by the club management. Do not make a payment unless official instructions are provided.</div>
+<div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="ownerConfirm" required><label class="form-check-label" for="ownerConfirm">I confirm that these details are correct and understand that team participation requires admin approval.</label></div>
+<div id="ownerError" class="alert alert-danger d-none mt-3" role="alert"></div>
+<button class="btn btn-orange btn-lg w-100 mt-4" id="submitOwner" type="submit">SUBMIT OWNER APPLICATION <i class="bi bi-arrow-right"></i></button>
+</form>
+</div><div class="col-lg-4"><aside class="form-sidecard"><i class="bi bi-shield-fill-check"></i><h3>FRANCHISE PROCESS</h3><ol><li>Submit owner and franchise details.</li><li>Management reviews the application.</li><li>Approved franchises are configured by admin.</li><li>Team details and logo are finalized before auction.</li></ol><div class="side-fee"><span>INITIAL TEAM PURSE</span><strong>₹1,00,000</strong></div><p>Initial purse is a default setting and may be locked when the auction starts. Owner registration does not automatically create an approved team.</p></aside></div></div>
+</main>
+<div class="modal fade" id="ownerSuccessModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content success-modal"><div class="modal-body text-center p-4"><div class="success-icon"><i class="bi bi-check-lg"></i></div><span class="section-kicker">APPLICATION RECEIVED</span><h2>THANK YOU!</h2><p>Your owner application is pending admin review.</p><div class="registration-id-box"><small>YOUR APPLICATION ID</small><strong id="ownerGeneratedId">RGM-OWN-XXXXXX</strong></div><button class="btn btn-orange w-100 mt-3" data-bs-dismiss="modal">DONE</button></div></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script><script type="module" src="./registration.js"></script>
+</body></html>
