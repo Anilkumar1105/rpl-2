@@ -24,7 +24,54 @@ async function rejectPlayer(id){const reason=prompt("Reason for rejection (shown
 async function viewProof(id){const p=players.find(x=>x.id===id);if(!p?.paymentProofDocumentId)return alert("No proof document linked.");try{const s=await getDoc(doc(db,"paymentProofs",p.paymentProofDocumentId));if(!s.exists())return alert("Payment proof not found.");const w=window.open();if(!w)return alert("Allow pop-ups to view payment proof.");w.document.write(`<title>Payment proof</title><img src="${s.data().dataUrl}" style="max-width:100%;height:auto">`);}catch(e){alert("Could not load proof: "+e.message);}}
 
 async function viewImage(id){const p=players.find(x=>x.id===id);if(!p?.imageDocumentId)return alert("No player photo linked.");try{const s=await getDoc(doc(db,"playerImages",p.imageDocumentId));if(!s.exists())return alert("Player photo not found.");const w=window.open();if(!w)return alert("Allow pop-ups to view photo.");w.document.write(`<title>Player photo</title><img src="${s.data().dataUrl}" style="max-width:100%;height:auto">`);}catch(e){alert("Could not load photo: "+e.message);}}
-function renderOwners(owners){$("ownersTable").innerHTML=owners.map(o=>`<tr><td><strong>${escapeHtml(o.ownerName)}</strong><div class="small text-secondary">${escapeHtml(o.proposedTeamName)}</div></td><td>${escapeHtml(o.mobile)}</td><td>${catLabel(o.category)}</td><td>${o.approvalStatus||"PENDING"}</td><td>${o.approvalStatus==="PENDING"?`<button class="btn btn-sm btn-success" data-owner="${o.id}">Approve</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">No owner applications.</td></tr>';document.querySelectorAll("[data-owner]").forEach(b=>b.onclick=async()=>{try{await updateDoc(doc(db,"owners",b.dataset.owner),{approvalStatus:"APPROVED",approvedAt:serverTimestamp(),approvedBy:admin.uid});await refreshAll();}catch(e){alert(e.message);}});}
+let ownerRecords=[];
+function renderOwners(owners){
+ ownerRecords=owners;
+ $("ownersTable").innerHTML=owners.map(o=>`<tr class="${o.active===false?'opacity-50':''}">
+ <td><strong>${escapeHtml(o.ownerName)}</strong><div class="small text-secondary">${escapeHtml(o.proposedTeamName)}</div></td>
+ <td>${escapeHtml(o.mobile)}</td><td>${catLabel(o.category)}</td>
+ <td><span class="badge ${o.active===false?'text-bg-secondary':o.approvalStatus==="APPROVED"?'text-bg-success':o.approvalStatus==="REJECTED"?'text-bg-danger':'text-bg-warning'}">${o.active===false?'INACTIVE':escapeHtml(o.approvalStatus||"PENDING")}</span></td>
+ <td class="text-nowrap">
+ ${o.approvalStatus==="PENDING"&&o.active!==false?`<button class="btn btn-sm btn-success me-1" data-approve-owner="${o.id}">Approve</button>`:''}
+ <button class="btn btn-sm btn-outline-info me-1" data-edit-owner="${o.id}">Edit</button>
+ ${o.active===false?`<button class="btn btn-sm btn-outline-success me-1" data-toggle-owner="${o.id}" data-next="true">Activate</button>`:`<button class="btn btn-sm btn-outline-warning me-1" data-toggle-owner="${o.id}" data-next="false">Deactivate</button>`}
+ <button class="btn btn-sm btn-outline-danger" data-delete-owner="${o.id}">Delete</button>
+ </td></tr>`).join("")||'<tr><td colspan="5">No owner applications.</td></tr>';
+ document.querySelectorAll("[data-approve-owner]").forEach(b=>b.onclick=()=>approveOwner(b.dataset.approveOwner));
+ document.querySelectorAll("[data-edit-owner]").forEach(b=>b.onclick=()=>openEditOwner(b.dataset.editOwner));
+ document.querySelectorAll("[data-toggle-owner]").forEach(b=>b.onclick=()=>setOwnerActive(b.dataset.toggleOwner,b.dataset.next==="true"));
+ document.querySelectorAll("[data-delete-owner]").forEach(b=>b.onclick=()=>deleteOwner(b.dataset.deleteOwner));
+}
+async function approveOwner(id){
+ const o=ownerRecords.find(x=>x.id===id);if(!o)return;
+ try{await updateDoc(doc(db,"owners",id),{approvalStatus:"APPROVED",approvedAt:serverTimestamp(),approvedBy:admin.uid});await refreshAll();}
+ catch(e){alert("Owner approval failed: "+e.message);}
+}
+function openEditOwner(id){
+ const o=ownerRecords.find(x=>x.id===id);if(!o)return;
+ $("editOwnerId").value=id;$("editOwnerName").value=o.ownerName||"";
+ $("editOwnerTeam").value=o.proposedTeamName||"";$("editOwnerMobile").value=o.mobile||"";
+ bootstrap.Modal.getOrCreateInstance($("editOwnerModal")).show();
+}
+$("editOwnerForm").addEventListener("submit",async e=>{
+ e.preventDefault();const id=$("editOwnerId").value,o=ownerRecords.find(x=>x.id===id);if(!o)return;
+ const ownerName=$("editOwnerName").value.trim(),proposedTeamName=$("editOwnerTeam").value.trim(),mobile=$("editOwnerMobile").value.trim();
+ if(ownerName.length<2||ownerName.length>70||proposedTeamName.length<2||proposedTeamName.length>80||!/^\\d{10}$/.test(mobile))return alert("Enter a valid owner name, team name and 10-digit mobile number.");
+ try{await updateDoc(doc(db,"owners",id),{ownerName,proposedTeamName,mobile,updatedAt:serverTimestamp(),updatedBy:admin.uid});bootstrap.Modal.getInstance($("editOwnerModal")).hide();await refreshAll();alert("Owner details updated.");}
+ catch(err){alert("Owner update failed: "+err.message);}
+});
+async function setOwnerActive(id,active){
+ const o=ownerRecords.find(x=>x.id===id);if(!o)return;
+ if(!confirm(`${active?"Activate":"Deactivate"} owner ${o.ownerName}?`))return;
+ try{await updateDoc(doc(db,"owners",id),{active,activeUpdatedAt:serverTimestamp(),activeUpdatedBy:admin.uid});await refreshAll();}
+ catch(e){alert("Could not change owner status: "+e.message);}
+}
+async function deleteOwner(id){
+ const o=ownerRecords.find(x=>x.id===id);if(!o)return;
+ if(!confirm(`Permanently delete owner application for ${o.ownerName} (${o.proposedTeamName})? This cannot be undone.`))return;
+ try{await deleteDoc(doc(db,"owners",id));await refreshAll();alert("Owner application deleted.");}
+ catch(e){alert("Owner deletion failed: "+e.message);}
+}
 $("teamForm").addEventListener("submit",async e=>{e.preventDefault();const category=activeCategory;try{let logoDocumentId=null;const logoFile=$("teamLogoFile")?.files?.[0];if(logoFile){const logoData=await compress(logoFile);const logoRef=await addDoc(collection(db,"teamLogos"),{dataUrl:logoData,category,createdAt:serverTimestamp(),visibility:"approved"});logoDocumentId=logoRef.id;}const teamRef=doc(collection(db,"teams"));const teamData={logoDocumentId,teamName:$("teamName").value.trim(),ownerName:$("teamOwner").value.trim(),ownerMobile:$("teamMobile").value.trim(),category,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[],createdAt:serverTimestamp()};await setDoc(teamRef,teamData);await setDoc(doc(db,"publicTeams",teamRef.id),{teamName:teamData.teamName,ownerName:teamData.ownerName,category,logoDocumentId,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[]});e.target.reset();await refreshAll();}catch(ex){alert(ex.message);}});
 function renderTeams(){$("teamsTable").innerHTML=teams.map(t=>`<tr><td>${escapeHtml(t.teamName)}</td><td>${escapeHtml(t.ownerName||"—")}</td><td>${money(t.initialPurse)}</td><td>${money(t.totalSpent)}</td><td>${money(t.remainingPurse)}</td></tr>`).join("")||'<tr><td colspan="5">No teams created.</td></tr>';}
 $("generateSetsBtn").onclick=async()=>{if(sets.some(s=>s.locked)||players.some(p=>["SOLD","UNSOLD"].includes(p.auctionStatus)))return alert("Sets are locked because the auction has started.");const eligible=players.filter(p=>p.registrationStatus==="APPROVED"&&p.active!==false);if(!eligible.length)return alert("No approved players available.");if(!confirm(`Generate random sets of 10 for ${eligible.length} approved ${activeCategory} players? Existing sets for this category will be replaced.`))return;try{const batch=writeBatch(db);for(const s of sets)batch.delete(doc(db,"auctionSets",s.id));for(let i=eligible.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[eligible[i],eligible[j]]=[eligible[j],eligible[i]];}for(let i=0;i<eligible.length;i+=10){const chunk=eligible.slice(i,i+10);const ref=doc(collection(db,"auctionSets"));batch.set(ref,{category:activeCategory,sequence:Math.floor(i/10)+1,playerIds:chunk.map(p=>p.id),playerCount:chunk.length,locked:false,createdAt:serverTimestamp(),createdBy:admin.uid});}await batch.commit();await refreshAll();$("auctionFeedback").textContent="Random sets saved successfully.";}catch(e){alert("Set generation failed: "+e.message);}};
