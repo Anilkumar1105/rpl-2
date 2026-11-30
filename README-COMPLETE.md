@@ -72,3 +72,10 @@ This is a browser-only Firebase Spark implementation. It is a functional develop
 - Vercel deployment and real Firebase end-to-end tests have not been performed by this code-generation step.
 
 Do not accept real player payments or run a public auction until you have tested both admin roles, security rules, quotas, image limits, purse settlement and recovery procedures.
+
+
+## Registration permission fix (latest patch)
+- `registration.js` reads the two payment QR images only from `siteSettings/public`, matching the Admin Settings upload flow.
+- It no longer queries the private `players` collection from an unauthenticated registration page.
+- Duplicate transaction IDs use a private, create-only `registrationClaims` document. Claim and player record are committed atomically.
+- Publish the latest `firestore.rules` from this ZIP in Firebase Console → Firestore Database → Rules. The rule for `registrationClaims` is required.

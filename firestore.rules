@@ -10,6 +10,16 @@ service cloud.firestore {
   match /admins/{uid}{allow read: if signedIn() && request.auth.uid==uid; allow write: if false;}
   match /siteSettings/{id}{allow read: if id=='public'; allow write: if activeAdmin();}
   match /siteAssets/{assetId}{allow read: if true; allow write: if activeAdmin();}
+  match /registrationClaims/{claimId}{
+   // A claim is private and create-only. Public visitors cannot read or overwrite it.
+   allow create: if request.resource.data.keys().hasOnly(['category','transactionIdNormalized','playerId','createdAt'])
+    && validCategory(request.resource.data.category)
+    && request.resource.data.transactionIdNormalized is string
+    && request.resource.data.transactionIdNormalized.size() >= 4
+    && request.resource.data.transactionIdNormalized.size() <= 100
+    && request.resource.data.playerId is string;
+   allow read,update,delete: if false;
+  }
   match /players/{id}{
    allow read: if activeAdmin() && canManage(resource.data.category);
    allow create: if request.resource.data.category in ['cricket','volleyball']

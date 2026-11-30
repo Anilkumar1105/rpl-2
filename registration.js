@@ -1,6 +1,6 @@
 import { db, firebaseConfigured } from "./firebase.js";
 import {
-  addDoc, collection, doc, getDoc, getDocs, query, where, serverTimestamp, setDoc
+  addDoc, collection, doc, getDoc, serverTimestamp, setDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -84,11 +84,17 @@ function registrationCode(prefix, docId) {
   return `${prefix}-${docId.slice(-8).toUpperCase()}`;
 }
 
-async function ensureTransactionNotDuplicate(transactionId) {
-  // Client-side duplicate check is helpful UX, but is not race-proof without trusted server-side enforcement.
-  const q = query(collection(db, "players"), where("transactionIdNormalized", "==", transactionId.toLowerCase()));
-  const snap = await getDocs(q);
-  return snap.empty;
+async function transactionClaimId(transactionId) {
+  // Hash the normalized transaction reference so the claim document ID is safe.
+  // The Firestore rule allows create only; existing claims cannot be overwritten.
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("Secure transaction validation requires HTTPS or localhost. Please reopen the site using Live Server.");
+  }
+  const normalized = transactionId.trim().toLowerCase();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
+  return Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 async function initPlayerForm() {
@@ -96,8 +102,10 @@ async function initPlayerForm() {
   if (!form) return;
   previewInput("playerPhoto", "photoPreview", 720);
   const settings = await loadPublicSettings();
-  let cricketQr = settings.cricketQrDataUrl || null, volleyballQr = settings.volleyballQrDataUrl || null;
-  if (firebaseConfigured) { try { const [cq,vq] = await Promise.all([getDoc(doc(db,"siteAssets","cricketQr")),getDoc(doc(db,"siteAssets","volleyballQr"))]); if(cq.exists()) cricketQr=cq.data().dataUrl; if(vq.exists()) volleyballQr=vq.data().dataUrl; } catch(e) { console.warn("QR asset lookup failed",e); } }
+  // Admin saves both payment QR images in siteSettings/public.
+  // Do not read a second public asset collection; this avoids unnecessary permission errors.
+  const cricketQr = settings.cricketQrDataUrl || null;
+  const volleyballQr = settings.volleyballQrDataUrl || null;
   const category = $("category");
   const requestedCategory = new URLSearchParams(location.search).get("category");
   if (["cricket", "volleyball"].includes(requestedCategory)) category.value = requestedCategory;
@@ -145,9 +153,6 @@ async function initPlayerForm() {
         readImage(photoFile, 720, .72),
         readImage(proofFile, 1000, .65)
       ]);
-      const isUnique = await ensureTransactionNotDuplicate(transactionId);
-      if (!isUnique) throw new Error("This transaction ID has already been submitted. Please check the ID or contact the club admin.");
-
       // Images are kept in separate documents, not embedded in the player record.
       const photoRef = await addDoc(collection(db, "playerImages"), {
         dataUrl: playerPhotoData, contentType: playerPhotoData.slice(5, playerPhotoData.indexOf(";")), category: selectedCategory, createdAt: serverTimestamp(), visibility: "pending"
@@ -157,9 +162,18 @@ async function initPlayerForm() {
       });
       const fee = Number(selectedCategory === "cricket" ? settings.cricketRegistrationFee ?? 200 : settings.volleyballRegistrationFee ?? 150);
       const playerRef = doc(collection(db, "players"));
+      const claimId = await transactionClaimId(transactionId);
+      const claimRef = doc(db, "registrationClaims", claimId);
       const prefix = selectedCategory === "cricket" ? "RGM-CR" : "RGM-VB";
       const publicRegistrationId = registrationCode(prefix, playerRef.id);
-      await setDoc(playerRef, {
+      const batch = writeBatch(db);
+      batch.set(claimRef, {
+        category: selectedCategory,
+        transactionIdNormalized: transactionId.toLowerCase(),
+        playerId: playerRef.id,
+        createdAt: serverTimestamp()
+      });
+      batch.set(playerRef, {
         registrationId: publicRegistrationId,
         name, nameLower: name.toLowerCase(), jerseyNumber, category: selectedCategory,
         mobile, village, imageDocumentId: photoRef.id, paymentProofDocumentId: proofRef.id,
@@ -167,6 +181,9 @@ async function initPlayerForm() {
         registrationFee: fee, registrationStatus: "PENDING", auctionStatus: "UPCOMING",
         createdAt: serverTimestamp()
       });
+      // Both writes succeed together. If the claim already exists, Firestore denies
+      // this create-only write and the player record is not created.
+      await batch.commit();
       $("generatedId").textContent = publicRegistrationId;
       form.reset();
       $("photoPreview").classList.add("d-none");
