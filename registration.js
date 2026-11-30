@@ -102,10 +102,18 @@ async function initPlayerForm() {
   if (!form) return;
   previewInput("playerPhoto", "photoPreview", 720);
   const settings = await loadPublicSettings();
-  // Admin saves both payment QR images in siteSettings/public.
-  // Do not read a second public asset collection; this avoids unnecessary permission errors.
-  const cricketQr = settings.cricketQrDataUrl || null;
-  const volleyballQr = settings.volleyballQrDataUrl || null;
+  // QR images are stored separately in siteAssets to keep the public settings
+  // document small and avoid Firestore's 1 MiB document-size limit.
+  async function loadAsset(assetId){
+    try{
+      const assetSnap=await getDoc(doc(db,"siteAssets",assetId));
+      return assetSnap.exists()?assetSnap.data().dataUrl||null:null;
+    }catch(error){
+      console.warn(`Could not load ${assetId} QR asset:`,error);
+      return null;
+    }
+  }
+  const [cricketQr,volleyballQr]=await Promise.all([loadAsset("cricketQr"),loadAsset("volleyballQr")]);
   const category = $("category");
   const requestedCategory = new URLSearchParams(location.search).get("category");
   if (["cricket", "volleyball"].includes(requestedCategory)) category.value = requestedCategory;
