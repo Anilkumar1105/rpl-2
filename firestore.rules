@@ -20,6 +20,12 @@ service cloud.firestore {
     && request.resource.data.playerId is string;
    allow read,update,delete: if false;
   }
+  match /registrationCounters/{category}{
+   allow read: if validCategory(category);
+   allow create: if (activeAdmin() || (validCategory(category) && request.resource.data.category==category && request.resource.data.totalRegistered==1));
+   allow update: if activeAdmin() || (validCategory(category) && request.resource.data.category==category && request.resource.data.totalRegistered==resource.data.totalRegistered+1);
+   allow delete: if false;
+  }
   match /players/{id}{
    allow read: if activeAdmin() && canManage(resource.data.category);
    allow create: if request.resource.data.category in ['cricket','volleyball']
@@ -27,6 +33,7 @@ service cloud.firestore {
     && request.resource.data.auctionStatus=='UPCOMING'
     && request.resource.data.name is string && request.resource.data.name.size()>=2 && request.resource.data.name.size()<=70
     && request.resource.data.jerseyNumber is int && request.resource.data.jerseyNumber>=0 && request.resource.data.jerseyNumber<=999
+    && request.resource.data.jerseySize in ['XS','S','M','L','XL','XXL','XXXL']
     && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10}$')
     && request.resource.data.transactionId is string && request.resource.data.transactionId.size()>=4 && request.resource.data.transactionId.size()<=100
     && request.resource.data.registrationFee is number && request.resource.data.registrationFee > 0 && request.resource.data.registrationFee <= 10000;

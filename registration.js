@@ -1,6 +1,6 @@
 import { db, firebaseConfigured } from "./firebase.js";
 import {
-  addDoc, collection, doc, getDoc, serverTimestamp, setDoc, writeBatch
+  addDoc, collection, doc, getDoc, serverTimestamp, setDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -147,12 +147,14 @@ async function initPlayerForm() {
     try {
       const name = clean($("fullName").value);
       const jerseyNumber = Number($("jerseyNumber").value);
+      const jerseySize = clean($("jerseySize").value);
       const selectedCategory = category.value;
       const mobile = clean($("mobile").value).replace(/\D/g, "");
       const village = clean($("village").value);
       const transactionId = clean($("transactionId").value);
       if (!/^\d{10}$/.test(mobile)) throw new Error("Enter a valid 10-digit mobile number.");
       if (!Number.isInteger(jerseyNumber) || jerseyNumber < 0 || jerseyNumber > 999) throw new Error("Enter a valid jersey number from 0 to 999.");
+      if (!["XS","S","M","L","XL","XXL","XXXL"].includes(jerseySize)) throw new Error("Please select a jersey size.");
       if (!transactionId) throw new Error("Enter the payment transaction ID.");
       const photoFile = $("playerPhoto").files[0];
       const proofFile = $("paymentScreenshot").files[0];
@@ -174,24 +176,31 @@ async function initPlayerForm() {
       const claimRef = doc(db, "registrationClaims", claimId);
       const prefix = selectedCategory === "cricket" ? "RGM-CR" : "RGM-VB";
       const publicRegistrationId = registrationCode(prefix, playerRef.id);
-      const batch = writeBatch(db);
-      batch.set(claimRef, {
-        category: selectedCategory,
-        transactionIdNormalized: transactionId.toLowerCase(),
-        playerId: playerRef.id,
-        createdAt: serverTimestamp()
+      // Atomically allocate a registration sequence so simultaneous registrations
+      // cannot be assigned to the same slot. Every 10 registrations starts a new set.
+      const counterRef = doc(db, "registrationCounters", selectedCategory);
+      await runTransaction(db, async (tx) => {
+        const counterSnap = await tx.get(counterRef);
+        const nextSequence = (counterSnap.exists() ? Number(counterSnap.data().totalRegistered || 0) : 0) + 1;
+        const setNumber = Math.ceil(nextSequence / 10);
+        const setPosition = ((nextSequence - 1) % 10) + 1;
+        tx.set(counterRef, { category: selectedCategory, totalRegistered: nextSequence, updatedAt: serverTimestamp() });
+        tx.set(claimRef, {
+          category: selectedCategory,
+          transactionIdNormalized: transactionId.toLowerCase(),
+          playerId: playerRef.id,
+          createdAt: serverTimestamp()
+        });
+        tx.set(playerRef, {
+          registrationId: publicRegistrationId,
+          name, nameLower: name.toLowerCase(), jerseyNumber, jerseySize, category: selectedCategory,
+          mobile, village, imageDocumentId: photoRef.id, paymentProofDocumentId: proofRef.id,
+          transactionId, transactionIdNormalized: transactionId.toLowerCase(),
+          registrationFee: fee, registrationStatus: "PENDING", auctionStatus: "UPCOMING",
+          registrationSequence: nextSequence, setNumber, setPosition,
+          createdAt: serverTimestamp()
+        });
       });
-      batch.set(playerRef, {
-        registrationId: publicRegistrationId,
-        name, nameLower: name.toLowerCase(), jerseyNumber, category: selectedCategory,
-        mobile, village, imageDocumentId: photoRef.id, paymentProofDocumentId: proofRef.id,
-        transactionId, transactionIdNormalized: transactionId.toLowerCase(),
-        registrationFee: fee, registrationStatus: "PENDING", auctionStatus: "UPCOMING",
-        createdAt: serverTimestamp()
-      });
-      // Both writes succeed together. If the claim already exists, Firestore denies
-      // this create-only write and the player record is not created.
-      await batch.commit();
       $("generatedId").textContent = publicRegistrationId;
       form.reset();
       $("photoPreview").classList.add("d-none");
