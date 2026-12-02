@@ -10,6 +10,24 @@ service cloud.firestore {
   match /admins/{uid}{allow read: if signedIn() && request.auth.uid==uid; allow write: if false;}
   match /siteSettings/{id}{allow read: if id=='public'; allow write: if activeAdmin();}
   match /siteAssets/{assetId}{allow read: if true; allow write: if activeAdmin();}
+  // Registration sequence counter: public clients may read it for the atomic
+  // registration transaction, but may only create it at 1 or increment by 1.
+  match /registrationCounters/{category}{
+   allow read: if validCategory(category);
+   allow create: if validCategory(category)
+    && request.resource.data.keys().hasOnly(['category','totalRegistered','updatedAt'])
+    && request.resource.data.category == category
+    && request.resource.data.totalRegistered is int
+    && request.resource.data.totalRegistered == 1;
+   allow update: if validCategory(category)
+    && request.resource.data.keys().hasOnly(['category','totalRegistered','updatedAt'])
+    && request.resource.data.category == category
+    && request.resource.data.category == resource.data.category
+    && resource.data.totalRegistered is int
+    && request.resource.data.totalRegistered is int
+    && request.resource.data.totalRegistered == resource.data.totalRegistered + 1;
+   allow delete: if false;
+  }
   match /registrationClaims/{claimId}{
    // A claim is private and create-only. Public visitors cannot read or overwrite it.
    allow create: if request.resource.data.keys().hasOnly(['category','transactionIdNormalized','playerId','createdAt'])
