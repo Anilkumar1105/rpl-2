@@ -5,3 +5,39 @@
 .winner-brand{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:14px;padding:10px;border:1px solid #1caa70;border-radius:12px;background:#0b382b;color:#fff;font-size:clamp(1rem,2vw,1.7rem);text-transform:uppercase}.winner-brand[hidden]{display:none}.winner-brand img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:9px;padding:4px}
 
 .team-slots{margin-top:7px;color:#c4d0e1;font-size:clamp(9px,.85vw,12px);font-weight:800;letter-spacing:.035em}.team-slots b{color:#ffc247;font-size:1.12em}.team-slots small{color:#8195b1;font-weight:600}
+
+/* RPL Season 2 premium LED auction presentation */
+.led-wrap{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 14% 8%,rgba(25,116,180,.22),transparent 35%),radial-gradient(ellipse at 88% 18%,rgba(180,117,24,.17),transparent 32%),linear-gradient(135deg,#050914 0%,#0a1426 48%,#080d19 100%)}
+.led-wrap:before{content:"";position:absolute;inset:-35%;z-index:-1;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 28%,rgba(39,126,191,.08) 34%,transparent 42% 66%,rgba(255,190,67,.06) 72%,transparent 80%);animation:arenaLight 24s linear infinite}
+@keyframes arenaLight{to{transform:rotate(360deg)}}
+.led-top{position:relative;border-bottom-color:rgba(116,157,206,.28)}
+.club{text-shadow:0 0 18px rgba(255,194,71,.4)}
+.led-title{letter-spacing:.035em;text-shadow:0 5px 24px rgba(68,143,220,.22)}
+.hero{grid-template-columns:minmax(0,1.35fr) minmax(270px,.65fr);align-items:stretch}
+.player-panel,.bid-panel{position:relative;overflow:hidden;border-color:rgba(112,158,212,.38);background:linear-gradient(145deg,rgba(24,43,70,.96),rgba(9,19,36,.98));box-shadow:0 18px 50px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06);transform:translateZ(0)}
+.player-panel:after,.bid-panel:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.035) 48%,transparent 72%);}
+.player-panel{gap:clamp(20px,3vw,42px);min-height:clamp(310px,36vh,470px)}
+.photo-stage{position:relative;flex:0 0 auto;width:clamp(210px,25vw,340px);height:clamp(245px,34vh,410px);border-radius:22px;padding:5px;background:linear-gradient(135deg,#fff0b8,#ffbd39 34%,#f07c2f 68%,#fff0b8);box-shadow:0 0 0 1px rgba(255,214,120,.3),0 0 35px rgba(255,174,48,.22),0 18px 35px rgba(0,0,0,.35);}
+.live-photo{display:block;width:100%;height:100%;object-fit:cover;border:0;border-radius:17px;background:#182943;transition:filter .35s ease,transform .45s ease;}
+.photo-stage:hover .live-photo{transform:scale(1.015)}
+.photo-status-sticker{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-13deg);padding:12px 25px;border:4px solid #fff;border-radius:9px;font-size:clamp(25px,3.3vw,48px);line-height:1;font-weight:1000;letter-spacing:.12em;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.55);box-shadow:0 12px 30px rgba(0,0,0,.4);animation:stickerPop .42s cubic-bezier(.18,.9,.25,1.35) both;pointer-events:none}
+.photo-status-sticker[hidden]{display:none}
+.photo-status-sticker.sold{background:linear-gradient(135deg,#0a9d68,#087146);border-color:#a9ffdc;box-shadow:0 0 28px rgba(39,240,164,.5),0 12px 30px rgba(0,0,0,.4)}
+.photo-status-sticker.unsold{background:linear-gradient(135deg,#d63b4c,#8d1729);border-color:#ffc0c7;box-shadow:0 0 28px rgba(255,71,91,.4),0 12px 30px rgba(0,0,0,.4)}
+@keyframes stickerPop{0%{opacity:0;transform:translate(-50%,-50%) rotate(-13deg) scale(2.2)}70%{opacity:1;transform:translate(-50%,-50%) rotate(-13deg) scale(.92)}100%{opacity:1;transform:translate(-50%,-50%) rotate(-13deg) scale(1)}}
+.player-label{color:#f5c65d;text-shadow:0 0 15px rgba(245,198,93,.22)}
+.player-name{font-size:clamp(32px,4.2vw,66px);text-shadow:0 6px 22px rgba(0,0,0,.28)}
+.player-meta{font-size:clamp(14px,1.2vw,19px)}
+.bid-panel{min-height:clamp(310px,36vh,470px);padding:clamp(16px,2vw,26px)}
+.bid-number{font-size:clamp(38px,5vw,68px);margin:10px 0;color:#ffd166;text-shadow:0 0 24px rgba(255,193,71,.24)}
+.bid-team{font-size:clamp(13px,1.2vw,18px)}
+.result-banner{font-size:clamp(12px,1.15vw,17px);padding:11px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.result-banner.bidding{animation:livePulse 1.8s ease-in-out infinite}
+@keyframes livePulse{50%{box-shadow:0 0 22px rgba(82,237,180,.2)}}
+.winner-brand{font-size:clamp(.85rem,1.4vw,1.25rem);margin-top:10px;padding:8px}
+.winner-brand img{width:42px;height:42px}
+.team-card{box-shadow:0 10px 26px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035);transition:transform .25s ease,border-color .25s ease}
+.team-card:hover{transform:translateY(-3px);border-color:rgba(255,194,71,.55)}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.photo-stage{width:min(42vw,300px);height:min(48vw,340px)}}
+@media(max-width:520px){.player-panel{align-items:center;flex-direction:column;text-align:center}.photo-stage{width:min(72vw,300px);height:min(82vw,340px)}.hero{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.led-wrap:before,.result-banner.bidding{animation:none}.photo-status-sticker{animation:none}}
