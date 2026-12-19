@@ -24,6 +24,17 @@ Bootstrap 5, HTML5, CSS3, Vanilla JavaScript ES modules, Firebase Authentication
 - CSV, XLSX and print-to-PDF reporting from the admin dashboard
 - Firestore security rules and composite indexes
 
+
+## RPL Season 2 live auction control (added)
+- Open `auction-control.html` after signing in as the relevant Cricket or Volleyball admin.
+- The admin control page provides manual paddle-based bidding: choose the franchise whose paddle is raised, then add 1,000 / 2,000 / 5,000 points or a custom increment.
+- The player base price is fixed at 1,000 points. Each franchise starts with 100,000 points.
+- The LED display pages `volleyball-auction.html` and `cricket-auction.html` show the current player, live bid, result state and all public franchise purse balances.
+- Admins can load random players from a selected set, manually choose a player, mark SOLD / UNSOLD, pause/resume, reset a bid and undo the latest result. Unsold players can be selected again from the Unsold Pool.
+- Franchise creation remains in Admin Dashboard → Teams. Volleyball allows up to 8 teams and Cricket up to 6 teams. Team names, owner details and logos can be edited there.
+- Volleyball squad limits are 9–11; Cricket squad limits are 12–15. The auction controller checks the maximum squad size, available purse and minimum-squad reserve before confirming a sale.
+- Open the relevant LED display on the large screen and the Auction Control page on the admin laptop. Both use the same Firestore `currentAuction` and `publicTeams` documents for live synchronization.
+
 ## Firebase project configuration
 Configured using the web app settings supplied for Firebase project `rpl-2-439fd` in `firebase.js`. The Firebase Web API key is intended for browser configuration; it is not an admin password. Security is controlled by Authentication and Firestore Rules.
 
