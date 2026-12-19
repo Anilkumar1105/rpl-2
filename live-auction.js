@@ -31,18 +31,41 @@ onSnapshot(doc(db,'currentAuction',category),async snap=>{
  if(!isSold){winnerLogoTeamId=null;winnerImg.src=placeholder;}
  const playerKey=d.playerId||'waiting';if(playerKey!==renderedPlayerId){renderedPlayerId=playerKey;if(d.playerId)await loadPlayerPhoto(d);else{$('livePhoto').src=placeholder;$('livePhoto').alt='Waiting for player';photoLoadToken++;}}
 });
+function teamSquad(t){return (t.playerIds||[]).map(id=>publicPlayers.find(p=>p.id===id)).filter(p=>p&&p.auctionStatus==='SOLD');}
 function renderTeamBoard(){
  const list=publicTeams.slice().sort((a,b)=>String(a.teamName).localeCompare(String(b.teamName)));
  $('teamGrid').innerHTML=list.map(t=>{
-  const bought=(t.playerIds||[]).length,minSlots=Math.max(0,min-bought),maxSlots=Math.max(0,max-bought);
-  const squad=(t.playerIds||[]).map(id=>publicPlayers.find(p=>p.id===id)).filter(p=>p&&p.auctionStatus==='SOLD');
+  const squad=teamSquad(t),bought=squad.length,minSlots=Math.max(0,min-bought),maxSlots=Math.max(0,max-bought);
   const logo=t.logoDocumentId?`<img class="team-logo" data-logo="${safe(t.logoDocumentId)}" alt="${safe(t.teamName)} logo">`:'<div class="team-logo placeholder">🏆</div>';
   const rows=squad.map(p=>`<div class="squad-row"><span class="squad-player">${safe(p.name)} <small>#${safe(p.jerseyNumber??'—')}</small></span><b>${money(p.soldPrice)} pts</b></div>`).join('');
-  return `<article class="team-card"><div class="team-head">${logo}<div class="team-name">${safe(t.teamName)}</div></div><div class="purse">${money(t.remainingPurse)} <small>PTS LEFT</small></div><div class="team-meta"><span>SPENT ${money(t.totalSpent)}</span><span>${bought}/${max} BOUGHT</span></div><div class="team-slots">AVAILABLE SLOTS: <b>${minSlots}–${maxSlots}</b></div><div class="squad-list">${rows||'<div class="squad-empty">No players purchased yet</div>'}</div><div class="progress"><div style="width:${Math.max(0,Math.min(100,(Number(t.remainingPurse||0)/100000)*100))}%"></div></div></article>`;
+  return `<article class="team-card" data-team-id="${safe(t.id)}" role="button" tabindex="0" aria-label="Open ${safe(t.teamName)} squad details"><div class="team-head">${logo}<div class="team-name">${safe(t.teamName)}</div><span class="team-open-hint">VIEW ↗</span></div><div class="purse">${money(t.remainingPurse)} <small>PTS LEFT</small></div><div class="team-meta"><span>SPENT ${money(t.totalSpent)}</span><span>${bought}/${max} BOUGHT</span></div><div class="team-slots">AVAILABLE SLOTS: <b>${minSlots}–${maxSlots}</b></div><div class="squad-preview">${squad.length?`${squad.length} players purchased · Tap to view full squad`:'No players purchased yet · Tap for team details'}</div><div class="progress"><div style="width:${Math.max(0,Math.min(100,(Number(t.remainingPurse||0)/100000)*100))}%"></div></div></article>`;
  }).join('')||'<div class="empty">Franchises will appear here when added by the Admin.</div>';
  $('teamCount').textContent=list.length;$('totalSpent').textContent=money(list.reduce((n,t)=>n+Number(t.totalSpent||0),0));
  document.querySelectorAll('[data-logo]').forEach(async im=>{try{const x=await getDoc(doc(db,'teamLogos',im.dataset.logo));if(x.exists()&&x.data().dataUrl)im.src=x.data().dataUrl;else im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}catch{im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}});
+ renderAuctionInsights();
 }
+function timestampValue(v){return v?.toMillis?.()||v?.seconds*1000||0;}
+function renderAuctionInsights(){
+ const sold=publicPlayers.filter(p=>p.auctionStatus==='SOLD'&&Number(p.soldPrice)>0);
+ const recent=[...sold].sort((a,b)=>timestampValue(b.auctionUpdatedAt)-timestampValue(a.auctionUpdatedAt));
+ const latest=recent[0];
+ $('latestSoldContent').innerHTML=latest?`<div class="latest-sold-name">${safe(latest.name)} <small>#${safe(latest.jerseyNumber??'—')}</small></div><div class="latest-sold-meta">SOLD TO <b>${safe(latest.winningTeamName||'Winning team')}</b></div><div class="latest-sold-price">${money(latest.soldPrice)} <small>PTS</small></div>`:'<span class="insight-empty">Latest sold player will appear here</span>';
+ const top=[...sold].sort((a,b)=>Number(b.soldPrice||0)-Number(a.soldPrice||0)).slice(0,5);
+ const chips=top.map((p,i)=>`<div class="top-bid-chip"><span class="top-bid-rank">${i+1}</span><span class="top-bid-player">${safe(p.name)} <small>#${safe(p.jerseyNumber??'—')}</small><em>${safe(p.winningTeamName||'')}</em></span><b>${money(p.soldPrice)}</b></div>`);
+ $('topBidsTrack').innerHTML=chips.length?chips.concat(chips).join(''):'<span class="insight-empty">Top bids will appear after players are sold</span>';
+ $('topBidsTrack').classList.toggle('is-moving',top.length>1);
+}
+function openTeamDetails(teamId){
+ const team=publicTeams.find(t=>t.id===teamId);if(!team)return;
+ const squad=teamSquad(team);const logo=team.logoDocumentId?`<img class="team-detail-logo" data-detail-logo="${safe(team.logoDocumentId)}" alt="">`:'<div class="team-detail-logo placeholder">🏆</div>';
+ const rows=squad.map((p,i)=>`<div class="team-detail-row"><span><b>${i+1}. ${safe(p.name)}</b><small>Jersey #${safe(p.jerseyNumber??'—')}</small></span><strong>${money(p.soldPrice)} pts</strong></div>`).join('');
+ const bought=squad.length;$('teamDetailBody').innerHTML=`<div class="team-detail-heading">${logo}<div><div class="team-board-kicker">FRANCHISE SQUAD</div><h3 id="teamDetailTitle">${safe(team.teamName)}</h3></div></div><div class="team-detail-stats"><div><small>REMAINING PURSE</small><b>${money(team.remainingPurse)} pts</b></div><div><small>TOTAL SPENT</small><b>${money(team.totalSpent)} pts</b></div><div><small>PLAYERS BOUGHT</small><b>${bought}/${max}</b></div><div><small>AVAILABLE SLOTS</small><b>${Math.max(0,min-bought)}–${Math.max(0,max-bought)}</b></div></div><div class="team-detail-list-title">PURCHASED PLAYERS <span>${bought} PLAYERS</span></div><div class="team-detail-list">${rows||'<div class="squad-empty">No players purchased yet.</div>'}</div>`;
+ $('teamDetailModal').hidden=false;
+ const img=$('[data-detail-logo]');if(img){getDoc(doc(db,'teamLogos',img.dataset.detailLogo)).then(x=>{if(x.exists()&&x.data().dataUrl)img.src=x.data().dataUrl;}).catch(()=>{});}
+}
+$('teamGrid').addEventListener('click',e=>{const card=e.target.closest('[data-team-id]');if(card)openTeamDetails(card.dataset.teamId);});
+$('teamGrid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-team-id]')){e.preventDefault();openTeamDetails(e.target.dataset.teamId);}});
+$('teamDetailModal')?.addEventListener('click',e=>{if(e.target.closest('[data-close-team-detail]'))$('teamDetailModal').hidden=true;});
 onSnapshot(query(collection(db,'publicTeams'),where('category','==',category)),snap=>{publicTeams=snap.docs.map(x=>({id:x.id,...x.data()}));renderTeamBoard();});
 onSnapshot(collection(db,'publicPlayers'),snap=>{publicPlayers=snap.docs.map(x=>({id:x.id,...x.data()}));renderTeamBoard();});
 const fsBtn=document.getElementById('fullscreenBtn');
@@ -69,4 +92,4 @@ function setTeamBoardOpen(open){
 teamBoardToggle?.addEventListener('click',()=>setTeamBoardOpen(!teamBoard?.classList.contains('is-open')));
 closeTeamBoard?.addEventListener('click',()=>setTeamBoardOpen(false));
 teamBoardScrim?.addEventListener('click',()=>setTeamBoardOpen(false));
-document.addEventListener('keydown',e=>{if(e.key==='Escape')setTeamBoardOpen(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const modal=$('teamDetailModal');if(modal&&!modal.hidden)modal.hidden=true;else setTeamBoardOpen(false);}});

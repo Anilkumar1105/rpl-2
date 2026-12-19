@@ -239,3 +239,61 @@
 @media(max-width:480px){
  .team-board .team-grid{grid-template-columns:1fr !important;grid-auto-rows:210px !important}
 }
+
+/* RPL 2026-12-19: stable team drawer grid, clickable team details and live auction insights */
+@media (min-width:1100px) and (min-height:600px){
+ .team-board .team-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:minmax(205px,auto)!important;align-content:start!important;align-items:stretch!important;gap:12px!important;overflow-y:auto!important;overflow-x:hidden!important;padding:2px 6px 18px 2px!important}
+ .team-board .team-card{width:100%!important;height:auto!important;min-height:205px!important;max-height:none!important;overflow:hidden!important;cursor:pointer;text-align:left;outline:none}
+ .team-board .team-card:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+ .team-board .team-card:hover{transform:translateY(-2px);border-color:#f6c65c}
+ .team-board .team-open-hint{margin-left:auto;color:#ffd166;font-size:10px;font-weight:900;letter-spacing:.08em;white-space:nowrap}
+ .team-board .squad-preview{margin-top:auto;padding-top:9px;color:#9eb1cb;font-size:11px;border-top:1px solid rgba(135,166,204,.18)}
+ .team-board .team-meta,.team-board .team-slots{white-space:normal;overflow-wrap:anywhere}
+ .team-detail-modal{position:absolute;z-index:1010;inset:0;display:grid;place-items:center;padding:24px}
+ .team-detail-modal[hidden]{display:none}
+ .team-detail-backdrop{position:absolute;inset:0;background:rgba(2,7,15,.78);backdrop-filter:blur(7px)}
+ .team-detail-dialog{position:relative;z-index:1;width:min(760px,100%);max-height:min(82vh,850px);overflow:auto;padding:26px;border:1px solid rgba(255,207,105,.55);border-radius:20px;background:linear-gradient(145deg,#172b47,#091523);box-shadow:0 28px 90px #000b}
+ .team-detail-close{position:sticky;top:0;float:right;width:42px;height:42px;border:1px solid #d6a94e;border-radius:11px;background:#152b45;color:#ffd166;font-size:21px;cursor:pointer}
+ .team-detail-heading{display:flex;align-items:center;gap:16px;padding-right:52px;margin-bottom:22px}
+ .team-detail-logo{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:13px;padding:5px;flex:0 0 auto}
+ .team-detail-logo.placeholder{display:grid;place-items:center;font-size:34px}
+ .team-detail-heading h3{font-size:clamp(22px,2.2vw,34px);font-weight:950;margin:0;color:#f6f8fc}
+ .team-detail-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:22px}
+ .team-detail-stats>div{padding:13px;border:1px solid #30445f;border-radius:12px;background:#102039;min-width:0}
+ .team-detail-stats small{display:block;color:#91a5c2;font-size:10px;font-weight:850;letter-spacing:.06em}
+ .team-detail-stats b{display:block;color:#4be0ac;font-size:clamp(14px,1.35vw,21px);margin-top:6px;overflow-wrap:anywhere}
+ .team-detail-list-title{display:flex;justify-content:space-between;gap:10px;color:#f6c65c;font-weight:950;letter-spacing:.08em;margin-bottom:8px}
+ .team-detail-list{display:flex;flex-direction:column;gap:7px}
+ .team-detail-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 13px;border:1px solid rgba(125,153,187,.2);border-radius:10px;background:rgba(15,31,51,.8)}
+ .team-detail-row span{min-width:0}.team-detail-row b{display:block;color:#f2f6fc}.team-detail-row small{display:block;color:#91a5c2;margin-top:3px}.team-detail-row strong{color:#ffd166;white-space:nowrap}
+ .auction-insights{flex:0 0 112px;min-height:112px;display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.8fr);gap:12px;margin:0 0 8px}
+ .latest-sold-panel,.top-bids-panel{min-width:0;overflow:hidden;border:1px solid rgba(112,158,212,.3);border-radius:14px;padding:12px 16px;background:linear-gradient(120deg,rgba(21,39,63,.96),rgba(10,20,36,.98));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+ .insight-kicker{display:block;color:#f6c65c;font-size:11px;font-weight:950;letter-spacing:.14em}
+ .latest-sold-content{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 12px;margin-top:7px}
+ .latest-sold-name{font-size:clamp(15px,1.3vw,21px);font-weight:950;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.latest-sold-name small{color:#91a5c2;font-size:.72em}
+ .latest-sold-meta{font-size:11px;color:#9eb1cb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.latest-sold-meta b{color:#fff}
+ .latest-sold-price{grid-column:2;grid-row:1/3;color:#4be0ac;font-size:clamp(18px,1.7vw,27px);font-weight:1000;white-space:nowrap}.latest-sold-price small{font-size:9px;color:#91a5c2}
+ .top-bids-head{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}.top-bids-note{color:#8fa4c1;font-size:9px;font-weight:850;letter-spacing:.1em}
+ .top-bids-viewport{overflow:hidden;width:100%;height:55px}.top-bids-track{display:flex;align-items:stretch;gap:9px;width:max-content;height:100%}.top-bids-track.is-moving{animation:topBidMarquee 28s linear infinite}.top-bids-viewport:hover .top-bids-track{animation-play-state:paused}
+ .top-bid-chip{display:flex;align-items:center;gap:9px;min-width:190px;max-width:230px;padding:7px 10px;border:1px solid rgba(125,153,187,.23);border-radius:10px;background:#14263e}
+ .top-bid-rank{display:grid;place-items:center;width:24px;height:24px;flex:0 0 auto;border-radius:50%;background:linear-gradient(135deg,#f6d27c,#b87b21);color:#111b2a;font-weight:1000}
+ .top-bid-player{display:block;min-width:0;flex:1;color:#f5f7fb;font-size:11px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top-bid-player small{color:#91a5c2}.top-bid-player em{display:block;color:#91a5c2;font-size:9px;font-style:normal;font-weight:650;overflow:hidden;text-overflow:ellipsis}
+ .top-bid-chip>b{color:#4be0ac;font-size:12px;white-space:nowrap}
+ .insight-empty{color:#91a5c2;font-size:12px;align-self:center}
+ @keyframes topBidMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+ .footer{display:none}
+}
+@media (max-width:1099px){
+ .team-board .team-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:minmax(190px,auto)!important;align-content:start!important;gap:10px!important;overflow:auto!important}
+ .team-board .team-card{min-height:190px!important;height:auto!important;cursor:pointer}
+ .team-board .team-open-hint{margin-left:auto;color:#ffd166;font-size:9px;font-weight:900}
+ .team-detail-modal{position:fixed;z-index:1010;inset:0;display:grid;place-items:center;padding:12px}.team-detail-modal[hidden]{display:none}
+ .team-detail-backdrop{position:absolute;inset:0;background:#02070fcc;backdrop-filter:blur(5px)}
+ .team-detail-dialog{position:relative;z-index:1;width:min(96vw,620px);max-height:88vh;overflow:auto;padding:18px;border:1px solid #d6a94e;border-radius:16px;background:#10213a}
+ .team-detail-close{float:right;width:38px;height:38px;background:#172b47;color:#ffd166;border:1px solid #d6a94e;border-radius:9px}
+ .team-detail-heading{display:flex;gap:12px;align-items:center;margin-bottom:16px}.team-detail-logo{width:52px;height:52px;object-fit:contain;background:white;border-radius:9px}.team-detail-heading h3{margin:0;font-size:21px}
+ .team-detail-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.team-detail-stats>div{padding:10px;background:#142942;border-radius:9px}.team-detail-stats small{display:block;color:#9eb1cb;font-size:9px}.team-detail-stats b{color:#4be0ac}
+ .team-detail-list-title{display:flex;justify-content:space-between;margin:15px 0 8px;color:#f6c65c;font-weight:900}.team-detail-row{display:flex;justify-content:space-between;gap:10px;padding:10px;background:#142942;border-radius:8px;margin-bottom:6px}.team-detail-row small{display:block;color:#9eb1cb}.team-detail-row strong{color:#ffd166;white-space:nowrap}
+ .auction-insights{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}.latest-sold-panel,.top-bids-panel{padding:10px}.top-bids-viewport{overflow-x:auto}.top-bids-track.is-moving{animation:none}
+}
+@media(max-width:520px){.team-board .team-grid{grid-template-columns:1fr!important}.team-detail-stats{grid-template-columns:1fr 1fr}}
