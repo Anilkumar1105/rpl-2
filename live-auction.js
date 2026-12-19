@@ -4,7 +4,7 @@ const script=document.querySelector('script[data-category]');const category=scri
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('en-IN');
 const min=category==='volleyball'?9:12,max=category==='volleyball'?11:15;
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('sportTitle').textContent=category.toUpperCase()+' AUCTION';$('squadRule').textContent='';$('squadRule').hidden=true;
+$('sportTitle').textContent=category.toUpperCase()+' AUCTION';$('squadRule').textContent='';$('squadRule').hidden=true;const setBadge=$('currentSetBadge');
 let renderedPlayerId=null,photoLoadToken=0,winnerLogoTeamId=null;
 const placeholder='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#203b5c"/><stop offset="1" stop-color="#101a2d"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="250" cy="175" r="75" fill="#536780"/><path d="M90 470c10-115 75-170 160-170s150 55 160 170" fill="#536780"/><text x="250" y="490" font-size="24" text-anchor="middle" fill="#fff">RPL PLAYER</text></svg>');
 async function loadPlayerPhoto(d){
@@ -19,6 +19,7 @@ async function loadPlayerPhoto(d){
 }
 onSnapshot(doc(db,'currentAuction',category),async snap=>{
  const d=snap.exists()?snap.data():{};
+ const runningSet=Number(d.setNumber??d.setSequence??d.currentSet??0);if(setBadge){setBadge.textContent=runningSet>0?`RUNNING SET · ${String(runningSet).padStart(2,'0')}`:'WAITING FOR SET';setBadge.classList.toggle('set-live',runningSet>0);}
  $('liveName').textContent=d.playerName||'Waiting for next player';
  $('liveJersey').textContent=d.jerseyNumber!=null?`Jersey No: ${d.jerseyNumber}`:'Jersey No: —';
  $('currentBid').textContent=money(d.currentBid??d.soldPrice??1000);
