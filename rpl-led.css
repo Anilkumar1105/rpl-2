@@ -204,3 +204,38 @@
 }
 @media (max-width:480px){.team-board .team-grid{grid-template-columns:1fr}.team-board-toggle .toggle-label{max-width:150px}}
 @media(prefers-reduced-motion:reduce){.team-section.team-board,.team-board-toggle,.team-board-toggle .toggle-chevron{transition:none}}
+
+/* Team board card alignment fix: every franchise card in a row has equal height. */
+.team-board .team-grid{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  grid-auto-rows:clamp(220px,25vh,260px) !important;
+  align-items:stretch !important;
+  align-content:start !important;
+  grid-auto-flow:row !important;
+  gap:12px !important;
+}
+.team-board .team-card{
+  display:flex !important;
+  flex-direction:column !important;
+  height:100% !important;
+  min-height:0 !important;
+  max-height:100% !important;
+  overflow:hidden !important;
+  box-sizing:border-box !important;
+}
+.team-board .team-head{flex:0 0 auto;min-height:42px;align-items:center}
+.team-board .team-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.15;min-width:0}
+.team-board .purse{flex:0 0 auto;white-space:nowrap}
+.team-board .team-meta,.team-board .team-slots{flex:0 0 auto;line-height:1.25}
+.team-board .squad-list{flex:1 1 auto !important;min-height:0 !important;max-height:none !important;overflow-y:auto !important;overflow-x:hidden !important}
+.team-board .squad-row{min-height:25px;line-height:1.2;gap:8px}
+.team-board .squad-player{flex:1 1 auto}
+.team-board .progress{flex:0 0 5px;margin-top:8px}
+@media(max-width:1099px){
+ .team-board .team-grid{grid-auto-rows:210px !important;gap:10px !important}
+ .team-board .team-card{padding:11px !important}
+}
+@media(max-width:480px){
+ .team-board .team-grid{grid-template-columns:1fr !important;grid-auto-rows:210px !important}
+}
