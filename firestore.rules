@@ -96,12 +96,14 @@ service cloud.firestore {
   match /auctionTransactions/{id}{
    allow read: if activeAdmin() && canManage(resource.data.category);
    allow create: if activeAdmin() && canManage(request.resource.data.category);
-   allow update,delete: if false;
+   allow update: if false;
+   allow delete: if activeAdmin() && canManage(resource.data.category);
   }
   match /auctionReversals/{id}{
    allow read: if activeAdmin() && canManage(resource.data.category);
    allow create: if activeAdmin() && canManage(request.resource.data.category);
-   allow update,delete: if false;
+   allow update: if false;
+   allow delete: if activeAdmin() && canManage(resource.data.category);
   }
   match /{document=**}{allow read,write:if false;}
  }

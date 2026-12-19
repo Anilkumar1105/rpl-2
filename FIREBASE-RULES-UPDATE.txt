@@ -1,0 +1,7 @@
+RPL Season 2 – Firestore Rules Update
+
+The auction reset deletes only the selected sport category's auctionTransactions and auctionReversals documents. The included firestore.rules grants delete permission only to an active Admin who manages the document category.
+
+IMPORTANT: Publish firestore.rules in Firebase Console → Firestore Database → Rules, or run: firebase deploy --only firestore:rules. Until these rules are published, reset will continue to return Missing or insufficient permissions.
+
+The reset preserves team names, owners, logos, player registrations and player photos. It resets that sport's player auction statuses, team purse/squad totals, public mirrors and current auction state, and removes that sport's auction transaction/reversal history.
