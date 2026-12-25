@@ -6,6 +6,11 @@ import {
 const $ = (id) => document.getElementById(id);
 const MAX_IMAGE_BYTES = 350 * 1024; // Keep Base64 document safely below Firestore's 1 MiB document limit.
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+// All times are India Standard Time (UTC+05:30).
+const VOLLEYBALL_FEE_INCREASE_AT = new Date("2026-12-26T00:00:00+05:30").getTime();
+const REGISTRATION_CLOSES_AT = new Date("2026-12-28T00:00:00+05:30").getTime();
+const isRegistrationClosed = () => Date.now() >= REGISTRATION_CLOSES_AT;
+const isVolleyballFeeIncreased = () => Date.now() >= VOLLEYBALL_FEE_INCREASE_AT;
 
 function showError(id, message) {
   const el = $(id);
@@ -115,13 +120,44 @@ async function initPlayerForm() {
   }
   const [cricketQr,volleyballQr]=await Promise.all([loadAsset("cricketQr"),loadAsset("volleyballQr")]);
   const category = $("category");
+  const submitButton = $("submitPlayer");
   const requestedCategory = new URLSearchParams(location.search).get("category");
   if (["cricket", "volleyball"].includes(requestedCategory)) category.value = requestedCategory;
+
+  function getRegistrationFee(value) {
+    if (value === "cricket") return Number(settings.cricketRegistrationFee ?? 200);
+    if (value === "volleyball") {
+      const baseFee = Number(settings.volleyballRegistrationFee ?? 150);
+      return baseFee + (isVolleyballFeeIncreased() ? 50 : 0);
+    }
+    return 0;
+  }
+
+  function updateRegistrationStatus() {
+    const closed = isRegistrationClosed();
+    if (submitButton) {
+      submitButton.disabled = closed;
+      submitButton.innerHTML = closed ? 'REGISTRATION CLOSED' : 'SUBMIT PLAYER REGISTRATION <i class="bi bi-arrow-right"></i>';
+    }
+    if (closed) {
+      category.disabled = true;
+      showError("formError", "Registrations for both Cricket and Volleyball are closed. The final deadline was 28 December 2026 at 12:00 AM IST (midnight).");
+    } else {
+      clearError("formError");
+    }
+  }
 
   function updatePayment() {
     const value = category.value;
     const isCricket = value === "cricket";
-    $("feeAmount").textContent = value ? `₹${Number(isCricket ? settings.cricketRegistrationFee ?? 200 : settings.volleyballRegistrationFee ?? 150).toLocaleString("en-IN")}` : "Select a category";
+    const fee = getRegistrationFee(value);
+    $("feeAmount").textContent = value ? `₹${fee.toLocaleString("en-IN")}` : "Select a category";
+    const cricketSideFee = $("sideCricketFee");
+    const volleyballSideFee = $("sideVolleyballFee");
+    if (cricketSideFee) cricketSideFee.textContent = `₹${getRegistrationFee("cricket").toLocaleString("en-IN")}`;
+    if (volleyballSideFee) volleyballSideFee.textContent = `₹${getRegistrationFee("volleyball").toLocaleString("en-IN")}`;
+    const volleyballOption = category.querySelector('option[value="volleyball"]');
+    if (volleyballOption) volleyballOption.textContent = `Volleyball – ₹${getRegistrationFee("volleyball").toLocaleString("en-IN")}`;
     const qr = isCricket ? cricketQr : volleyballQr;
     const instructions = isCricket ? settings.cricketPaymentInstructions : settings.volleyballPaymentInstructions;
     $("paymentInstructions").textContent = instructions || "Please scan the official QR code and pay the exact registration fee. If no QR is displayed, contact the club admin before paying.";
@@ -136,10 +172,21 @@ async function initPlayerForm() {
   }
   category.addEventListener("change", updatePayment);
   updatePayment();
+  updateRegistrationStatus();
+  // Refresh the price at the exact 12:00 AM IST fee-change boundary and close the form at deadline.
+  const scheduleRefresh = window.setInterval(() => {
+    updatePayment();
+    updateRegistrationStatus();
+    if (isRegistrationClosed()) window.clearInterval(scheduleRefresh);
+  }, 1000);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     clearError("formError");
+    if (isRegistrationClosed()) {
+      updateRegistrationStatus();
+      return;
+    }
     if (!form.reportValidity()) return;
     if (!firebaseConfigured) return showError("formError", "Firebase is not configured yet. Add your Firebase Web App settings in firebase.js before accepting registrations.");
     const button = $("submitPlayer");
@@ -170,7 +217,9 @@ async function initPlayerForm() {
       const proofRef = await addDoc(collection(db, "paymentProofs"), {
         dataUrl: paymentProofData, contentType: paymentProofData.slice(5, paymentProofData.indexOf(";")), category: selectedCategory, createdAt: serverTimestamp()
       });
-      const fee = Number(selectedCategory === "cricket" ? settings.cricketRegistrationFee ?? 200 : settings.volleyballRegistrationFee ?? 150);
+      // Recalculate at submit time so a form left open across midnight uses the new fee.
+      const fee = getRegistrationFee(selectedCategory);
+      if (isRegistrationClosed()) throw new Error("Registrations for both games are closed. The deadline was 28 December 2026 at 12:00 AM IST (midnight).");
       const playerRef = doc(collection(db, "players"));
       const claimId = await transactionClaimId(transactionId);
       const claimRef = doc(db, "registrationClaims", claimId);

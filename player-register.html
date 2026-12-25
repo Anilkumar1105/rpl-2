@@ -12,8 +12,16 @@
 </div></nav>
 <main class="container form-shell">
 <div class="form-intro"><span class="section-kicker">JOIN THE LEAGUE</span><h1>PLAYER <span>REGISTRATION</span></h1><p>Submit your details and payment information. Your registration will remain pending until verified by the RGM Sports Club admin.</p></div>
+<section class="alert alert-warning border border-warning-subtle shadow-sm mb-4" role="alert" style="background:linear-gradient(120deg,#17263d,#1d3452);color:#fff;border-left:5px solid #ff781f!important;border-radius:12px;padding:1.25rem">
+<div class="d-flex align-items-start gap-3">
+<i class="bi bi-exclamation-triangle-fill fs-3" style="color:#ff8a24"></i>
+<div>
+<h2 class="h5 fw-bold mb-2" style="color:#ff9a35">IMPORTANT REGISTRATION UPDATE</h2>
+<p class="mb-2"><strong>Volleyball registration fee increases by ₹50</strong> from <strong>26 December 2026 at 12:00 AM (midnight, IST)</strong>. The fee will automatically change from ₹150 to ₹200.</p>
+<p class="mb-0"><strong>FINAL DEADLINE: 28 December 2026 at 12:00 AM (midnight, IST).</strong> Cricket and Volleyball registrations will close automatically at the beginning of 28 December. No registrations will be accepted after this time.</p>
+</div></div></section>
 <section class="registration-countdown mb-4" aria-label="Registration deadline countdown">
-<div class="countdown-heading"><span class="countdown-live-dot"></span><div><small>REGISTRATION DEADLINE</small><h2>REGISTRATIONS CLOSE ON <strong>25 DECEMBER 2026</strong></h2></div></div>
+<div class="countdown-heading"><span class="countdown-live-dot"></span><div><small>REGISTRATION DEADLINE</small><h2>REGISTRATIONS CLOSE AT <strong>12:00 AM · 28 DECEMBER 2026</strong></h2></div></div>
 <div class="countdown-timer" id="registrationCountdown" role="timer" aria-live="off">
 <div class="countdown-unit"><strong id="countdownDays">--</strong><span>DAYS</span></div>
 <div class="countdown-unit"><strong id="countdownHours">--</strong><span>HOURS</span></div>
@@ -50,14 +58,14 @@
 <p class="form-note mt-3"><i class="bi bi-lock-fill"></i> Payment proof is submitted for admin verification and is not part of the public player directory.</p>
 </form>
 </div>
-<div class="col-lg-4"><aside class="form-sidecard"><i class="bi bi-info-circle-fill"></i><h3>HOW IT WORKS</h3><ol><li>Fill in your player details.</li><li>Select Cricket or Volleyball.</li><li>Pay the displayed registration fee.</li><li>Enter your transaction ID and upload proof.</li><li>Wait for admin approval.</li></ol><div class="side-fee"><span>CRICKET</span><strong>₹200</strong></div><div class="side-fee"><span>VOLLEYBALL</span><strong>₹150</strong></div><p>Only approved players are eligible for the player directory and auction pool.</p></aside></div>
+<div class="col-lg-4"><aside class="form-sidecard"><i class="bi bi-info-circle-fill"></i><h3>HOW IT WORKS</h3><ol><li>Fill in your player details.</li><li>Select Cricket or Volleyball.</li><li>Pay the displayed registration fee.</li><li>Enter your transaction ID and upload proof.</li><li>Wait for admin approval.</li></ol><div class="side-fee"><span>CRICKET</span><strong id="sideCricketFee">₹200</strong></div><div class="side-fee"><span>VOLLEYBALL</span><strong id="sideVolleyballFee">₹150</strong></div><p>Only approved players are eligible for the player directory and auction pool.</p></aside></div>
 </div>
 </main>
 <div class="modal fade" id="successModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content success-modal"><div class="modal-body text-center p-4"><div class="success-icon"><i class="bi bi-check-lg"></i></div><span class="section-kicker">REGISTRATION RECEIVED</span><h2>YOU'RE IN THE GAME!</h2><p>Your registration has been submitted and is pending admin verification.</p><div class="registration-id-box"><small>YOUR REGISTRATION ID</small><strong id="generatedId">RGM-CR-XXXXXX</strong></div><button class="btn btn-orange w-100 mt-3" data-bs-dismiss="modal">DONE</button></div></div></div></div>
 <script>
 (() => {
-  // Deadline is the end of 25 December 2026 in India Standard Time.
-  const deadline = new Date('2026-12-25T23:59:59+05:30').getTime();
+  // Registration closes at 12:00 AM IST at the start of 28 December 2026.
+  const deadline = new Date('2026-12-28T00:00:00+05:30').getTime();
   const fields = {
     days: document.getElementById('countdownDays'),
     hours: document.getElementById('countdownHours'),
@@ -70,8 +78,8 @@
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       Object.values(fields).forEach(field => field.textContent = '00');
-      message.textContent = 'The registration deadline has passed.';
-      timer.setAttribute('aria-label', 'Registration deadline has passed');
+      message.textContent = 'Registrations for Cricket and Volleyball are now closed.';
+      timer.setAttribute('aria-label', 'Registration is closed');
       return;
     }
     const days = Math.floor(remaining / 86400000);
@@ -82,6 +90,7 @@
     fields.hours.textContent = String(hours).padStart(2, '0');
     fields.minutes.textContent = String(minutes).padStart(2, '0');
     fields.seconds.textContent = String(seconds).padStart(2, '0');
+    message.textContent = 'Final deadline: 28 December 2026, 12:00 AM IST (midnight). Complete your registration before closing.';
     timer.setAttribute('aria-label', `${days} days, ${hours} hours, ${minutes} minutes and ${seconds} seconds remaining`);
   };
   updateCountdown();
