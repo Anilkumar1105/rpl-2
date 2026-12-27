@@ -8,15 +8,16 @@ function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 $('sportTitle').textContent=category.toUpperCase()+' AUCTION';$('squadRule').textContent='';$('squadRule').hidden=true;
 const setBadge=$('currentSetBadge');
 let renderedPlayerId=null,photoLoadToken=0,winnerLogoTeamId=null,publicTeams=[],publicPlayers=[];
+const imageCache=new Map();
 const placeholder='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#203b5c"/><stop offset="1" stop-color="#101a2d"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="250" cy="175" r="75" fill="#536780"/><path d="M90 470c10-115 75-170 160-170s150 55 160 170" fill="#536780"/><text x="250" y="490" font-size="24" text-anchor="middle" fill="#fff">RPL PLAYER</text></svg>');
 async function loadPlayerPhoto(d){
  const token=++photoLoadToken,photo=$('livePhoto');photo.src=placeholder;photo.alt='Player photo placeholder';
- try{let src=d.imageUrl||d.photoUrl||'';if(!src&&d.imageDocumentId){const im=await getDoc(doc(db,'playerImages',d.imageDocumentId));if(im.exists()){const data=im.data();src=data.dataUrl||data.imageUrl||data.url||'';}}if(token!==photoLoadToken)return;if(src){photo.src=src;photo.alt=d.playerName||'Player photo';}}
+ try{let src=d.imageUrl||d.photoUrl||'';if(!src&&d.imageDocumentId){if(imageCache.has('player:'+d.imageDocumentId))src=imageCache.get('player:'+d.imageDocumentId);else{const im=await getDoc(doc(db,'playerImages',d.imageDocumentId));if(im.exists()){const data=im.data();src=data.dataUrl||data.imageUrl||data.url||'';if(src)imageCache.set('player:'+d.imageDocumentId,src);}}}if(token!==photoLoadToken)return;if(src){photo.src=src;photo.alt=d.playerName||'Player photo';}}
  catch(err){console.warn('Player image load failed',err);}
 }
 onSnapshot(doc(db,'currentAuction',category),async snap=>{
  const d=snap.exists()?snap.data():{};const runningSet=Number(d.setNumber??d.setSequence??d.currentSet??0);
- if(setBadge){setBadge.textContent=runningSet>0?`RUNNING SET · ${String(runningSet).padStart(2,'0')}`:'WAITING FOR SET';setBadge.classList.toggle('set-live',runningSet>0);}
+ if(setBadge){setBadge.textContent=runningSet>0?`${d.setName||'RUNNING SET'} · ${String(runningSet).padStart(2,'0')}`:'WAITING FOR SET';setBadge.classList.toggle('set-live',runningSet>0);}
  $('liveName').textContent=d.playerName||'Waiting for next player';$('liveJersey').textContent=d.jerseyNumber!=null?`Jersey No: ${d.jerseyNumber}`:'Jersey No: —';
  $('currentBid').textContent=money(d.currentBid??d.soldPrice??1000);
  $('liveTeam').textContent=d.bidTeamName?`LEADING BID: ${d.bidTeamName}`:d.winningTeamName?`SOLD TO ${d.winningTeamName}`:'Awaiting first bid';
@@ -27,7 +28,7 @@ onSnapshot(doc(db,'currentAuction',category),async snap=>{
  const sticker=$('photoStatusSticker');sticker.hidden=!(isSold||isUnsold);sticker.className='photo-status-sticker '+(isSold?'sold':'unsold');sticker.textContent=isSold?'SOLD':isUnsold?'UNSOLD':'';
  const winnerBrand=$('winnerBrand');winnerBrand.hidden=!isSold;$('winnerTeamLabel').textContent=isSold?(d.winningTeamName||'Winning team'):'';
  const winnerImg=$('winnerLogo');
- if(isSold&&d.winningTeamId&&winnerLogoTeamId!==d.winningTeamId){winnerLogoTeamId=d.winningTeamId;winnerImg.src=placeholder;try{const wt=await getDoc(doc(db,'publicTeams',d.winningTeamId));const logoId=wt.exists()?wt.data().logoDocumentId:null;if(logoId){const lg=await getDoc(doc(db,'teamLogos',logoId));if(lg.exists()&&lg.data().dataUrl)winnerImg.src=lg.data().dataUrl;}}catch(e){console.warn('Winner logo unavailable',e);}}
+ if(isSold&&d.winningTeamId&&winnerLogoTeamId!==d.winningTeamId){winnerLogoTeamId=d.winningTeamId;winnerImg.src=placeholder;try{const wt=publicTeams.find(t=>t.id===d.winningTeamId);const logoId=wt?.logoDocumentId;if(logoId){const key='logo:'+logoId;if(imageCache.has(key))winnerImg.src=imageCache.get(key);else{const lg=await getDoc(doc(db,'teamLogos',logoId));if(lg.exists()&&lg.data().dataUrl){winnerImg.src=lg.data().dataUrl;imageCache.set(key,lg.data().dataUrl);}}}}catch(e){console.warn('Winner logo unavailable',e);}}
  if(!isSold){winnerLogoTeamId=null;winnerImg.src=placeholder;}
  const playerKey=d.playerId||'waiting';if(playerKey!==renderedPlayerId){renderedPlayerId=playerKey;if(d.playerId)await loadPlayerPhoto(d);else{$('livePhoto').src=placeholder;$('livePhoto').alt='Waiting for player';photoLoadToken++;}}
 });
@@ -41,7 +42,7 @@ function renderTeamBoard(){
   return `<article class="team-card" data-team-id="${safe(t.id)}" role="button" tabindex="0" aria-label="Open ${safe(t.teamName)} squad details"><div class="team-head">${logo}<div class="team-name">${safe(t.teamName)}</div><span class="team-open-hint">VIEW ↗</span></div><div class="purse">${money(t.remainingPurse)} <small>PTS LEFT</small></div><div class="team-meta"><span>SPENT ${money(t.totalSpent)}</span><span>${bought}/${max} BOUGHT</span></div><div class="team-slots">AVAILABLE SLOTS: <b>${minSlots}–${maxSlots}</b></div><div class="squad-preview">${squad.length?`${squad.length} players purchased · Tap to view full squad`:'No players purchased yet · Tap for team details'}</div><div class="progress"><div style="width:${Math.max(0,Math.min(100,(Number(t.remainingPurse||0)/100000)*100))}%"></div></div></article>`;
  }).join('')||'<div class="empty">Franchises will appear here when added by the Admin.</div>';
  $('teamCount').textContent=list.length;$('totalSpent').textContent=money(list.reduce((n,t)=>n+Number(t.totalSpent||0),0));
- document.querySelectorAll('[data-logo]').forEach(async im=>{try{const x=await getDoc(doc(db,'teamLogos',im.dataset.logo));if(x.exists()&&x.data().dataUrl)im.src=x.data().dataUrl;else im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}catch{im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}});
+ document.querySelectorAll('[data-logo]').forEach(async im=>{try{const key='logo:'+im.dataset.logo;if(imageCache.has(key)){im.src=imageCache.get(key);return;}const x=await getDoc(doc(db,'teamLogos',im.dataset.logo));if(x.exists()&&x.data().dataUrl){imageCache.set(key,x.data().dataUrl);im.src=x.data().dataUrl;}else im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}catch{im.replaceWith(Object.assign(document.createElement('div'),{className:'team-logo placeholder',textContent:'🏆'}));}});
  renderAuctionInsights();
 }
 function timestampValue(v){return v?.toMillis?.()||v?.seconds*1000||0;}
@@ -61,13 +62,13 @@ function openTeamDetails(teamId){
  const rows=squad.map((p,i)=>`<div class="team-detail-row"><span><b>${i+1}. ${safe(p.name)}</b><small>Jersey #${safe(p.jerseyNumber??'—')}</small></span><strong>${money(p.soldPrice)} pts</strong></div>`).join('');
  const bought=squad.length;$('teamDetailBody').innerHTML=`<div class="team-detail-heading">${logo}<div><div class="team-board-kicker">FRANCHISE SQUAD</div><h3 id="teamDetailTitle">${safe(team.teamName)}</h3></div></div><div class="team-detail-stats"><div><small>REMAINING PURSE</small><b>${money(team.remainingPurse)} pts</b></div><div><small>TOTAL SPENT</small><b>${money(team.totalSpent)} pts</b></div><div><small>PLAYERS BOUGHT</small><b>${bought}/${max}</b></div><div><small>AVAILABLE SLOTS</small><b>${Math.max(0,min-bought)}–${Math.max(0,max-bought)}</b></div></div><div class="team-detail-list-title">PURCHASED PLAYERS <span>${bought} PLAYERS</span></div><div class="team-detail-list">${rows||'<div class="squad-empty">No players purchased yet.</div>'}</div>`;
  $('teamDetailModal').hidden=false;
- const img=$('[data-detail-logo]');if(img){getDoc(doc(db,'teamLogos',img.dataset.detailLogo)).then(x=>{if(x.exists()&&x.data().dataUrl)img.src=x.data().dataUrl;}).catch(()=>{});}
+ const img=$('[data-detail-logo]');if(img){const key='logo:'+img.dataset.detailLogo;if(imageCache.has(key))img.src=imageCache.get(key);else getDoc(doc(db,'teamLogos',img.dataset.detailLogo)).then(x=>{if(x.exists()&&x.data().dataUrl){imageCache.set(key,x.data().dataUrl);img.src=x.data().dataUrl;}}).catch(()=>{});}
 }
 $('teamGrid').addEventListener('click',e=>{const card=e.target.closest('[data-team-id]');if(card)openTeamDetails(card.dataset.teamId);});
 $('teamGrid').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-team-id]')){e.preventDefault();openTeamDetails(e.target.dataset.teamId);}});
 $('teamDetailModal')?.addEventListener('click',e=>{if(e.target.closest('[data-close-team-detail]'))$('teamDetailModal').hidden=true;});
 onSnapshot(query(collection(db,'publicTeams'),where('category','==',category)),snap=>{publicTeams=snap.docs.map(x=>({id:x.id,...x.data()}));renderTeamBoard();});
-onSnapshot(collection(db,'publicPlayers'),snap=>{publicPlayers=snap.docs.map(x=>({id:x.id,...x.data()}));renderTeamBoard();});
+onSnapshot(query(collection(db,'publicPlayers'),where('category','==',category)),snap=>{publicPlayers=snap.docs.map(x=>({id:x.id,...x.data()}));renderTeamBoard();});
 const fsBtn=document.getElementById('fullscreenBtn');
 if(fsBtn)fsBtn.addEventListener('click',async()=>{try{if(!document.fullscreenElement){await document.documentElement.requestFullscreen();fsBtn.textContent='FULL SCREEN ACTIVE';}else{await document.exitFullscreen();fsBtn.textContent='⛶ FULL SCREEN';}}catch(e){alert('Fullscreen is blocked by the browser. Press F11 to hide browser tabs and address bar.');}});
 document.addEventListener('fullscreenchange',()=>{if(fsBtn)fsBtn.textContent=document.fullscreenElement?'FULL SCREEN ACTIVE':'⛶ FULL SCREEN';});
