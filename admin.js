@@ -117,11 +117,18 @@ async function downloadSetsPdf(singleSetId=null){
  try{
   const imageMap=new Map();
   const imageIds=[...new Set(selectedSets.flatMap(s=>(s.playerIds||[]).map(id=>players.find(p=>p.id===id)?.imageDocumentId).filter(Boolean)))];
-  // Read only the player photos referenced by these sets, in Firestore IN batches.
-  for(let i=0;i<imageIds.length;i+=30){
-   const imageSnap=await getDocs(query(collection(db,"playerImages"),where(documentId(),"in",imageIds.slice(i,i+30))));
-   imageSnap.docs.forEach(d=>imageMap.set(d.id,d.data().dataUrl||d.data().imageUrl||""));
-  }
+  // Read only the exact photo documents referenced by these sets. Individual
+  // document reads let Firestore evaluate the existing category-based admin
+  // rule per document; a documentId IN query cannot prove that rule's category.
+  // This avoids broadening Firestore rules and avoids requiring a composite index.
+  const photoResults=await Promise.all(imageIds.map(async imageId=>{
+   const photoSnap=await getDoc(doc(db,"playerImages",imageId));
+   if(!photoSnap.exists())return [imageId,""];
+   const photo=photoSnap.data();
+   if(photo.category!==activeCategory)return [imageId,""];
+   return [imageId,photo.dataUrl||photo.imageUrl||""];
+  }));
+  photoResults.forEach(([id,src])=>imageMap.set(id,src));
   const {jsPDF}=window.jspdf;
   const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
   const pageW=210,pageH=297,margin=8,cardW=92,cardH=62,gapX=6,gapY=5,cols=2,rows=4,perPage=cols*rows;
