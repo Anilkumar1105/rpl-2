@@ -1,13 +1,13 @@
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {collection,doc,getDoc,getDocs,query,where,addDoc,updateDoc,setDoc,deleteDoc,serverTimestamp,runTransaction,writeBatch,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {collection,doc,getDoc,getDocs,query,where,documentId,addDoc,updateDoc,setDoc,deleteDoc,serverTimestamp,runTransaction,writeBatch,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const $=id=>document.getElementById(id);let admin=null,role=null,activeCategory=null,players=[],teams=[],sets=[];
 const catLabel=c=>c==="cricket"?"Cricket":"Volleyball";
 function alertAdmin(msg){$("adminAlert").textContent=msg;$("adminAlert").classList.remove("d-none");}
 function money(n){return "₹"+Number(n||0).toLocaleString("en-IN");}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function canManage(c){return role==="super"||role===c;}
-onAuthStateChanged(auth,async user=>{if(!user){location.href="./admin-login.html";return;}try{const s=await getDoc(doc(db,"admins",user.uid));if(!s.exists()||!s.data().active||!["cricket","volleyball","super"].includes(s.data().role)){await signOut(auth);location.href="./admin-login.html";return;}admin=user;role=s.data().role;activeCategory=role==="super"?"cricket":role;$("adminRole").textContent=role.toUpperCase()+" ADMIN";$("adminWelcome").textContent=`Signed in as ${user.email||user.uid}`;await refreshAll();await loadSettingsIntoForm();}catch(e){console.error(e);alertAdmin("Unable to verify admin permissions: "+e.message);}});
+onAuthStateChanged(auth,async user=>{if(!user){location.href="./admin-login.html";return;}try{const s=await getDoc(doc(db,"admins",user.uid));if(!s.exists()||!s.data().active||!["cricket","volleyball","super"].includes(s.data().role)){await signOut(auth);location.href="./admin-login.html";return;}admin=user;role=s.data().role;activeCategory=role==="super"?"cricket":role;if(role==="super"){$("setsCategorySelect").style.display="";$("setsCategorySelect").value=activeCategory;}$("adminRole").textContent=role.toUpperCase()+" ADMIN";$("adminWelcome").textContent=`Signed in as ${user.email||user.uid}`;await refreshAll();await loadSettingsIntoForm();}catch(e){console.error(e);alertAdmin("Unable to verify admin permissions: "+e.message);}});
 $("logoutBtn").onclick=()=>signOut(auth);
 $("refreshBtn").onclick=refreshAll;
 async function refreshAll(){if(!admin)return;try{const [pSnap,tSnap,oSnap,sSnap]=await Promise.all([getDocs(query(collection(db,"players"),where("category","==",activeCategory))),getDocs(query(collection(db,"teams"),where("category","==",activeCategory))),getDocs(query(collection(db,"owners"),where("category","==",activeCategory))),getDocs(query(collection(db,"auctionSets"),where("category","==",activeCategory)))]);players=pSnap.docs.map(d=>({id:d.id,...d.data()}));teams=tSnap.docs.map(d=>({id:d.id,...d.data()}));sets=sSnap.docs.map(d=>({id:d.id,...d.data()}));await syncAutomaticSets();renderPlayers();renderTeams();renderOwners(oSnap.docs.map(d=>({id:d.id,...d.data()})));renderSets();updateStats();populateAuction();}catch(e){console.error(e);alertAdmin("Data load failed. Check Firestore rules and indexes: "+e.message);}}
@@ -90,17 +90,72 @@ $("teamForm").addEventListener("submit",async e=>{e.preventDefault();const categ
 function renderTeams(){$("teamsTable").innerHTML=teams.map(t=>`<tr><td><strong>${escapeHtml(t.teamName)}</strong>${t.logoDocumentId?'<div class="small text-success">Logo uploaded</div>':'<div class="small text-secondary">No logo</div>'}</td><td>${escapeHtml(t.ownerName||"—")}</td><td>${money(t.initialPurse)}</td><td>${money(t.totalSpent)}</td><td>${money(t.remainingPurse)}</td><td><button class="btn btn-sm btn-outline-info" data-edit-team="${t.id}">Edit team</button></td></tr>`).join("")||'<tr><td colspan="6">No teams created.</td></tr>';document.querySelectorAll("[data-edit-team]").forEach(b=>b.onclick=()=>openEditTeam(b.dataset.editTeam));}
 function openEditTeam(id){const t=teams.find(x=>x.id===id);if(!t)return;const name=prompt("Team name / spelling:",t.teamName||"");if(name===null)return;if(name.trim().length<2)return alert("Enter a valid team name.");if(teams.some(x=>x.id!==id&&(x.teamName||"").toLowerCase()===name.trim().toLowerCase()))return alert("Another team already uses this name.");const owner=prompt("Owner name:",t.ownerName||"");if(owner===null)return;const mobile=prompt("Owner mobile (optional):",t.ownerMobile||"");if(mobile===null)return;const replace=confirm("Do you want to upload/replace this team's logo? Choose Cancel to keep the current logo.");const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept="image/*";const save=async file=>{try{let logoDocumentId=t.logoDocumentId||null;if(file){const data=await compress(file);const ref=await addDoc(collection(db,"teamLogos"),{dataUrl:data,category:activeCategory,createdAt:serverTimestamp(),visibility:"approved"});logoDocumentId=ref.id;}const update={teamName:name.trim(),ownerName:owner.trim(),ownerMobile:mobile.trim(),logoDocumentId,updatedAt:serverTimestamp(),updatedBy:admin.uid};await updateDoc(doc(db,"teams",id),update);await setDoc(doc(db,"publicTeams",id),{teamName:update.teamName,ownerName:update.ownerName,category:activeCategory,logoDocumentId,initialPurse:t.initialPurse,remainingPurse:t.remainingPurse,totalSpent:t.totalSpent,playerIds:t.playerIds||[]});await refreshAll();}catch(e){alert("Team update failed: "+e.message);}};if(replace){fileInput.onchange=()=>save(fileInput.files?.[0]||null);fileInput.click();}else save(null);}
 $("generateSetsBtn").onclick=()=>alert("Existing sets only. Rename, move players, lock/unlock, or delete an existing set. New sets are not generated automatically.");
+$("setsCategorySelect").onchange=async()=>{if(role!=="super")return;activeCategory=$("setsCategorySelect").value;await refreshAll();};
+$("downloadAllSetsBtn").onclick=()=>downloadSetsPdf(null);
 function renderSets(){
  const activeSets=sets.filter(s=>!s.deleted).sort((a,b)=>a.sequence-b.sequence);
  $("setsOutput").innerHTML=activeSets.map(s=>{
   const members=(s.playerIds||[]).map(id=>players.find(p=>p.id===id)).filter(Boolean);
   const title=s.name||`Set ${s.sequence}`;
-  return `<div class="p-3 mb-2 rounded border border-secondary"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong>${escapeHtml(title)}</strong><div class="small text-secondary">Original group: Set ${String(s.sequence).padStart(2,"0")}</div></div><span class="badge ${s.locked?"text-bg-success":"text-bg-warning"}">${s.locked?"LOCKED":"OPEN"} · ${members.length} players</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-info" data-rename-set="${s.id}">Rename</button><button class="btn btn-sm btn-outline-info" data-toggle-set="${s.id}">${s.locked?"Unlock":"Lock"}</button><button class="btn btn-sm btn-outline-danger" data-delete-set="${s.id}">Delete set</button></div></div><div class="small text-secondary mt-2">${members.map(p=>`${escapeHtml(p.name)} <button class="btn btn-sm btn-link p-0" data-move-player="${p.id}">Move</button>`).join(" · ")||"No players"}</div></div>`;
+  return `<div class="p-3 mb-2 rounded border border-secondary"><div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><strong>${escapeHtml(title)}</strong><div class="small text-secondary">Original group: Set ${String(s.sequence).padStart(2,"0")}</div></div><span class="badge ${s.locked?"text-bg-success":"text-bg-warning"}">${s.locked?"LOCKED":"OPEN"} · ${members.length} players</span><div class="d-flex gap-2"><button class="btn btn-sm btn-outline-warning" data-download-set="${s.id}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button><button class="btn btn-sm btn-outline-info" data-rename-set="${s.id}">Rename</button><button class="btn btn-sm btn-outline-info" data-toggle-set="${s.id}">${s.locked?"Unlock":"Lock"}</button><button class="btn btn-sm btn-outline-danger" data-delete-set="${s.id}">Delete set</button></div></div><div class="small text-secondary mt-2">${members.map(p=>`${escapeHtml(p.name)} <button class="btn btn-sm btn-link p-0" data-move-player="${p.id}">Move</button>`).join(" · ")||"No players"}</div></div>`;
  }).join("")||'<p class="text-secondary">No active sets. Existing sets can be managed here; new sets are not created automatically.</p>';
+ document.querySelectorAll("[data-download-set]").forEach(b=>b.onclick=()=>downloadSetsPdf(b.dataset.downloadSet));
  document.querySelectorAll("[data-rename-set]").forEach(b=>b.onclick=async()=>{const set=sets.find(x=>x.id===b.dataset.renameSet);if(!set)return;const value=prompt("Enter a display name for this set:",set.name||`Set ${set.sequence}`);if(value===null)return;const name=value.trim();if(name.length<2||name.length>40)return alert("Set name must be between 2 and 40 characters.");try{await updateDoc(doc(db,"auctionSets",set.id),{name,updatedAt:serverTimestamp(),updatedBy:admin.uid});set.name=name;renderSets();populateAuction();}catch(e){alert("Could not rename set: "+e.message);}});
  document.querySelectorAll("[data-delete-set]").forEach(b=>b.onclick=async()=>{const set=sets.find(x=>x.id===b.dataset.deleteSet);if(!set)return;const count=(set.playerIds||[]).length;if(!confirm(`Delete ${set.name||`Set ${set.sequence}`}? ${count} player(s) will become unassigned. This does not delete player registrations.`))return;try{const batch=writeBatch(db);for(const id of (set.playerIds||[])){const p=players.find(x=>x.id===id);if(p)batch.update(doc(db,"players",id),{setNumber:null,setPosition:null,setUpdatedAt:serverTimestamp(),setUpdatedBy:admin.uid});}batch.update(doc(db,"auctionSets",set.id),{deleted:true,playerIds:[],playerCount:0,deletedAt:serverTimestamp(),deletedBy:admin.uid});await batch.commit();await refreshAll();}catch(e){alert("Could not delete set: "+e.message);}});
  document.querySelectorAll("[data-toggle-set]").forEach(b=>b.onclick=async()=>{const set=sets.find(x=>x.id===b.dataset.toggleSet);if(!set)return;try{await updateDoc(doc(db,"auctionSets",set.id),{locked:!set.locked,manualLockOverride:true,lockedUpdatedAt:serverTimestamp(),lockedUpdatedBy:admin.uid});set.locked=!set.locked;renderSets();}catch(e){alert("Could not update set lock: "+e.message);}});
  document.querySelectorAll("[data-move-player]").forEach(b=>b.onclick=async()=>{const p=players.find(x=>x.id===b.dataset.movePlayer);if(!p)return;const available=activeSets.map(x=>`${x.sequence}: ${x.name||`Set ${x.sequence}`}`).join("\n");const value=prompt(`Enter an existing set number for ${p.name}.\n\n${available}\n\nEnter 0 to unassign:`,String(p.setNumber||1));if(value===null)return;const n=Number(value);if(!Number.isInteger(n)||n<0||n>100||(n!==0&&!activeSets.some(x=>Number(x.sequence)===n)))return alert("Choose an existing set number, or 0 to unassign.");try{await updateDoc(doc(db,"players",p.id),{setNumber:n||null,setPosition:null,setUpdatedAt:serverTimestamp(),setUpdatedBy:admin.uid});await refreshAll();}catch(e){alert("Could not move player: "+e.message);}});
+}
+
+
+async function downloadSetsPdf(singleSetId=null){
+ const selectedSets=sets.filter(s=>!s.deleted&&(singleSetId===null||s.id===singleSetId)).sort((a,b)=>Number(a.sequence)-Number(b.sequence));
+ if(!selectedSets.length)return alert("There are no active sets to download for "+catLabel(activeCategory)+".");
+ if(!window.jspdf?.jsPDF)return alert("PDF generator could not load. Check your internet connection and try again.");
+ const button=singleSetId?document.querySelector(`[data-download-set="${singleSetId}"]`):$("downloadAllSetsBtn");
+ const oldLabel=button?.innerHTML;
+ if(button){button.disabled=true;button.textContent="Preparing PDF…";}
+ try{
+  const imageMap=new Map();
+  const imageIds=[...new Set(selectedSets.flatMap(s=>(s.playerIds||[]).map(id=>players.find(p=>p.id===id)?.imageDocumentId).filter(Boolean)))];
+  // Read only the player photos referenced by these sets, in Firestore IN batches.
+  for(let i=0;i<imageIds.length;i+=30){
+   const imageSnap=await getDocs(query(collection(db,"playerImages"),where(documentId(),"in",imageIds.slice(i,i+30))));
+   imageSnap.docs.forEach(d=>imageMap.set(d.id,d.data().dataUrl||d.data().imageUrl||""));
+  }
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+  const pageW=210,pageH=297,margin=8,cardW=92,cardH=62,gapX=6,gapY=5,cols=2,rows=4,perPage=cols*rows;
+  let pageStarted=false;
+  selectedSets.forEach((set,setIndex)=>{
+   const members=(set.playerIds||[]).map(id=>players.find(p=>p.id===id)).filter(Boolean);
+   const title=set.name||`Set ${set.sequence}`;
+   const pages=Math.max(1,Math.ceil(members.length/perPage));
+   for(let page=0;page<pages;page++){
+    if(pageStarted)pdf.addPage();pageStarted=true;
+    pdf.setFillColor(12,20,34);pdf.rect(0,0,pageW,25,"F");
+    pdf.setTextColor(255,255,255);pdf.setFont("helvetica","bold");pdf.setFontSize(16);pdf.text(`${activeCategory.toUpperCase()} · ${title}`,margin,11);
+    pdf.setFont("helvetica","normal");pdf.setFontSize(9);const pageLabel=pages>1?`  ·  Page ${page+1}/${pages}`:"";pdf.text(`${members.length} PLAYERS${pageLabel}`,margin,19);
+    pdf.setTextColor(195,205,220);pdf.setFontSize(8);pdf.text("RGM SPORTS CLUB  |  RPL SEASON 2",pageW-margin,19,{align:"right"});
+    const pageMembers=members.slice(page*perPage,(page+1)*perPage);
+    pageMembers.forEach((player,index)=>{
+     const col=index%cols,row=Math.floor(index/cols),x=margin+col*(cardW+gapX),y=30+row*(cardH+gapY);
+     pdf.setDrawColor(205,211,220);pdf.setFillColor(248,249,251);pdf.roundedRect(x,y,cardW,cardH,2,2,"FD");
+     const image=imageMap.get(player.imageDocumentId)||"";
+     if(image){try{const format=image.startsWith("data:image/png")?"PNG":image.startsWith("data:image/webp")?"WEBP":"JPEG";pdf.addImage(image,format,x+3,y+3,37,56,undefined,"FAST");}catch{pdf.setFillColor(225,230,237);pdf.rect(x+3,y+3,37,56,"F");}}
+     else{pdf.setFillColor(225,230,237);pdf.roundedRect(x+3,y+3,37,56,1,1,"F");pdf.setTextColor(100,110,125);pdf.setFontSize(8);pdf.text("NO PHOTO",x+21.5,y+33,{align:"center"});}
+     pdf.setTextColor(25,35,50);pdf.setFont("helvetica","bold");pdf.setFontSize(11);const nameLines=pdf.splitTextToSize(String(player.name||"Unnamed Player"),47);pdf.text(nameLines.slice(0,3),x+43,y+18);
+     pdf.setFont("helvetica","normal");pdf.setFontSize(10);pdf.setTextColor(75,85,100);pdf.text(`JERSEY  #${player.jerseyNumber??"—"}`,x+43,y+43);
+     pdf.setFontSize(8);pdf.text(`PLAYER ${page*perPage+index+1}`,x+43,y+52);
+    });
+    if(!members.length){pdf.setTextColor(90,100,115);pdf.setFontSize(12);pdf.text("No players assigned to this set.",pageW/2,150,{align:"center"});}
+    pdf.setTextColor(120,130,145);pdf.setFontSize(7);pdf.text(`Generated ${new Date().toLocaleDateString("en-IN")}`,margin,pageH-5);
+    if(selectedSets.length>1)pdf.text(`Set ${setIndex+1} of ${selectedSets.length}`,pageW-margin,pageH-5,{align:"right"});
+   }
+  });
+  const filename=`RPL-Season-2-${activeCategory}-${singleSetId?`set-${selectedSets[0].sequence||""}`:"all-sets"}.pdf`.replace(/[^a-z0-9._-]/gi,"-");
+  pdf.save(filename);
+ }catch(error){console.error("Set PDF export failed:",error);alert("Could not create the PDF: "+error.message);}
+ finally{if(button){button.disabled=false;button.innerHTML=oldLabel;}}
 }
 
 function populateAuction(){$("auctionSet").innerHTML=sets.filter(s=>!s.deleted).sort((a,b)=>a.sequence-b.sequence).map(s=>`<option value="${s.id}">${escapeHtml(s.name||`Set ${s.sequence}`)} (${s.playerCount||s.playerIds?.length||0})</option>`).join("");$("winningTeam").innerHTML=teams.map(t=>`<option value="${t.id}">${escapeHtml(t.teamName)} – ${money(t.remainingPurse)}</option>`).join("");populatePlayers();}
