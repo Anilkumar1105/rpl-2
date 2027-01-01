@@ -134,9 +134,74 @@ async function deleteOwner(id){
  try{await deleteDoc(doc(db,"owners",id));await refreshAll();alert("Owner application deleted.");}
  catch(e){alert("Owner deletion failed: "+e.message);}
 }
-$("teamForm").addEventListener("submit",async e=>{e.preventDefault();const category=activeCategory;try{const maxTeams=category==="volleyball"?8:6;if(teams.length>=maxTeams)return alert(`The ${category} category allows a maximum of ${maxTeams} franchises.`);const teamName=$("teamName").value.trim();if(teams.some(t=>(t.teamName||"").toLowerCase()===teamName.toLowerCase()))return alert("A team with this name already exists.");let logoDocumentId=null;const logoFile=$("teamLogoFile")?.files?.[0];if(logoFile){const logoData=await compress(logoFile);const logoRef=await addDoc(collection(db,"teamLogos"),{dataUrl:logoData,category,createdAt:serverTimestamp(),visibility:"approved"});logoDocumentId=logoRef.id;}const teamRef=doc(collection(db,"teams"));const teamData={logoDocumentId,teamName,ownerName:$("teamOwner").value.trim(),ownerMobile:$("teamMobile").value.trim(),category,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[],createdAt:serverTimestamp()};await setDoc(teamRef,teamData);await setDoc(doc(db,"publicTeams",teamRef.id),{teamName:teamData.teamName,ownerName:teamData.ownerName,category,logoDocumentId,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[]});e.target.reset();await refreshAll();}catch(ex){alert(ex.message);}});
-function renderTeams(){$("teamsTable").innerHTML=teams.map(t=>`<tr><td><strong>${escapeHtml(t.teamName)}</strong>${t.logoDocumentId?'<div class="small text-success">Logo uploaded</div>':'<div class="small text-secondary">No logo</div>'}</td><td>${escapeHtml(t.ownerName||"—")}</td><td>${money(t.initialPurse)}</td><td>${money(t.totalSpent)}</td><td>${money(t.remainingPurse)}</td><td><button class="btn btn-sm btn-outline-info" data-edit-team="${t.id}">Edit team</button></td></tr>`).join("")||'<tr><td colspan="6">No teams created.</td></tr>';document.querySelectorAll("[data-edit-team]").forEach(b=>b.onclick=()=>openEditTeam(b.dataset.editTeam));}
-function openEditTeam(id){const t=teams.find(x=>x.id===id);if(!t)return;const name=prompt("Team name / spelling:",t.teamName||"");if(name===null)return;if(name.trim().length<2)return alert("Enter a valid team name.");if(teams.some(x=>x.id!==id&&(x.teamName||"").toLowerCase()===name.trim().toLowerCase()))return alert("Another team already uses this name.");const owner=prompt("Owner name:",t.ownerName||"");if(owner===null)return;const mobile=prompt("Owner mobile (optional):",t.ownerMobile||"");if(mobile===null)return;const replace=confirm("Do you want to upload/replace this team's logo? Choose Cancel to keep the current logo.");const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept="image/*";const save=async file=>{try{let logoDocumentId=t.logoDocumentId||null;if(file){const data=await compress(file);const ref=await addDoc(collection(db,"teamLogos"),{dataUrl:data,category:activeCategory,createdAt:serverTimestamp(),visibility:"approved"});logoDocumentId=ref.id;}const update={teamName:name.trim(),ownerName:owner.trim(),ownerMobile:mobile.trim(),logoDocumentId,updatedAt:serverTimestamp(),updatedBy:admin.uid};await updateDoc(doc(db,"teams",id),update);await setDoc(doc(db,"publicTeams",id),{teamName:update.teamName,ownerName:update.ownerName,category:activeCategory,logoDocumentId,initialPurse:t.initialPurse,remainingPurse:t.remainingPurse,totalSpent:t.totalSpent,playerIds:t.playerIds||[]});await refreshAll();}catch(e){alert("Team update failed: "+e.message);}};if(replace){fileInput.onchange=()=>save(fileInput.files?.[0]||null);fileInput.click();}else save(null);}
+$("teamForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const category=activeCategory,teamName=$("teamName").value.trim(),ownerName=$("teamOwner").value.trim(),ownerMobile=$("teamMobile").value.trim(),logoFile=$("teamLogoFile").files?.[0];
+ if(teamName.length<2||teamName.length>80)return alert("Team name must contain 2–80 characters.");
+ if(ownerName.length>70)return alert("Owner name must be 70 characters or fewer.");
+ if(ownerMobile&&!/^\d{10}$/.test(ownerMobile))return alert("Enter a valid 10-digit owner mobile number.");
+ if(teams.some(t=>(t.teamName||"").trim().toLowerCase()===teamName.toLowerCase()))return alert("A team with this name already exists.");
+ const maxTeams=category==="volleyball"?8:6;if(teams.length>=maxTeams)return alert(`The ${category} category allows a maximum of ${maxTeams} franchises.`);
+ const submit=e.submitter;if(submit)submit.disabled=true;
+ try{
+  let logoDocumentId=null;
+  if(logoFile){const logoData=await compress(logoFile);const logoRef=await addDoc(collection(db,"teamLogos"),{dataUrl:logoData,category,createdAt:serverTimestamp(),visibility:"approved",uploadedBy:admin.uid});logoDocumentId=logoRef.id;}
+  const teamRef=doc(collection(db,"teams"));
+  const teamData={logoDocumentId,teamName,ownerName,ownerMobile,category,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[],createdAt:serverTimestamp(),createdBy:admin.uid};
+  await setDoc(teamRef,teamData);
+  await setDoc(doc(db,"publicTeams",teamRef.id),{teamName,ownerName,category,logoDocumentId,initialPurse:100000,remainingPurse:100000,totalSpent:0,playerIds:[]});
+  e.target.reset();await refreshAll();alert(`${teamName} added successfully.`);
+ }catch(ex){console.error(ex);alert("Team creation failed: "+ex.message);}
+ finally{if(submit)submit.disabled=false;}
+});
+function renderTeams(){
+ $("teamsTable").innerHTML=teams.map(t=>`<tr><td><strong>${escapeHtml(t.teamName)}</strong>${t.logoDocumentId?'<div class="small text-success">Logo uploaded</div>':'<div class="small text-secondary">No logo</div>'}</td><td>${escapeHtml(t.ownerName||"—")}</td><td>${money(t.initialPurse)}</td><td>${money(t.totalSpent)}</td><td>${money(t.remainingPurse)}</td><td class="text-nowrap"><button class="btn btn-sm btn-outline-info me-1" data-edit-team="${t.id}">Edit team</button><button class="btn btn-sm btn-outline-danger" data-delete-team="${t.id}">Delete</button></td></tr>`).join("")||'<tr><td colspan="6">No teams created.</td></tr>';
+ document.querySelectorAll("[data-edit-team]").forEach(b=>b.onclick=()=>openEditTeam(b.dataset.editTeam));
+ document.querySelectorAll("[data-delete-team]").forEach(b=>b.onclick=()=>deleteTeam(b.dataset.deleteTeam));
+}
+async function openEditTeam(id){
+ const t=teams.find(x=>x.id===id);if(!t)return;
+ $("editTeamId").value=id;$("editTeamName").value=t.teamName||"";$("editTeamOwner").value=t.ownerName||"";$("editTeamMobile").value=t.ownerMobile||"";
+ $("editTeamLogoFile").value="";$("removeTeamLogo").checked=false;
+ const preview=$("editTeamLogoPreview"),status=$("editTeamLogoStatus");preview.removeAttribute("src");status.textContent="No logo uploaded";
+ if(t.logoDocumentId){try{const snap=await getDoc(doc(db,"teamLogos",t.logoDocumentId));if(snap.exists()&&snap.data().dataUrl){preview.src=snap.data().dataUrl;status.textContent="Current logo loaded";}else status.textContent="Logo record not found — upload a replacement.";}catch(err){status.textContent="Could not load current logo — you can upload a replacement.";}}
+ bootstrap.Modal.getOrCreateInstance($("editTeamModal")).show();
+}
+$("editTeamLogoFile").addEventListener("change",()=>{
+ const f=$("editTeamLogoFile").files?.[0];if(!f)return;
+ if(!["image/png","image/jpeg","image/webp"].includes(f.type)){alert("Please choose a PNG, JPG or WEBP logo.");$("editTeamLogoFile").value="";return;}
+ const reader=new FileReader();reader.onload=()=>{$("editTeamLogoPreview").src=reader.result;$("editTeamLogoStatus").textContent="New logo selected — save to apply.";};reader.readAsDataURL(f);
+});
+$("editTeamForm").addEventListener("submit",async e=>{
+ e.preventDefault();const id=$("editTeamId").value,t=teams.find(x=>x.id===id);if(!t)return;
+ const teamName=$("editTeamName").value.trim(),ownerName=$("editTeamOwner").value.trim(),ownerMobile=$("editTeamMobile").value.trim(),file=$("editTeamLogoFile").files?.[0],removeLogo=$("removeTeamLogo").checked;
+ if(teamName.length<2||teamName.length>80)return alert("Team name must contain 2–80 characters.");
+ if(ownerName.length>70)return alert("Owner name must be 70 characters or fewer.");
+ if(ownerMobile&&!/^\d{10}$/.test(ownerMobile))return alert("Enter a valid 10-digit owner mobile number.");
+ if(teams.some(x=>x.id!==id&&(x.teamName||"").trim().toLowerCase()===teamName.toLowerCase()))return alert("Another team already uses this name.");
+ if(file&&removeLogo)return alert("Choose either a new logo or remove the logo, not both.");
+ const submit=e.submitter;if(submit)submit.disabled=true;
+ try{
+  let logoDocumentId=t.logoDocumentId||null;
+  if(file){const dataUrl=await compress(file);const ref=await addDoc(collection(db,"teamLogos"),{dataUrl,category:activeCategory,createdAt:serverTimestamp(),visibility:"approved",uploadedBy:admin.uid});logoDocumentId=ref.id;}
+  else if(removeLogo)logoDocumentId=null;
+  const update={teamName,ownerName,ownerMobile,logoDocumentId,updatedAt:serverTimestamp(),updatedBy:admin.uid};
+  await updateDoc(doc(db,"teams",id),update);
+  await setDoc(doc(db,"publicTeams",id),{teamName,ownerName,ownerMobile,category:activeCategory,logoDocumentId,initialPurse:t.initialPurse??100000,remainingPurse:t.remainingPurse??100000,totalSpent:t.totalSpent??0,playerIds:t.playerIds||[]});
+  bootstrap.Modal.getOrCreateInstance($("editTeamModal")).hide();await refreshAll();alert("Team details updated successfully.");
+ }catch(err){console.error(err);alert("Team update failed: "+err.message);}
+ finally{if(submit)submit.disabled=false;}
+});
+async function deleteTeam(id){
+ const t=teams.find(x=>x.id===id);if(!t)return;
+ const members=Array.isArray(t.playerIds)?t.playerIds:[];
+ if(members.length||Number(t.totalSpent||0)>0)return alert(`Cannot delete ${t.teamName} because it has auction history or players in its squad. Transfer/remove its players or reverse its auction transactions first. This protects auction records and team purse balances.`);
+ if(!confirm(`Permanently delete ${t.teamName} and its public team entry? This cannot be undone. You can then create the team again with a new logo.`))return;
+ try{
+  const batch=writeBatch(db);batch.delete(doc(db,"teams",id));batch.delete(doc(db,"publicTeams",id));await batch.commit();
+  await refreshAll();alert(`${t.teamName} deleted. You can now add the team again.`);
+ }catch(err){console.error(err);alert("Team deletion failed: "+err.message);}
+}
 $("generateSetsBtn").onclick=()=>alert("Existing sets only. Rename, move players, lock/unlock, or delete an existing set. New sets are not generated automatically.");
 $("setsCategorySelect").onchange=async()=>{if(role!=="super")return;activeCategory=$("setsCategorySelect").value;await refreshAll();};
 $("downloadAllSetsBtn").onclick=()=>downloadSetsPdf(null);

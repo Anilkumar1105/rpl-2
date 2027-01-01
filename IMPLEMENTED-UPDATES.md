@@ -23,3 +23,10 @@
 - Squad limits updated: Volleyball minimum 10 / maximum 12; Cricket minimum 11 / maximum 12.
 - Added an admin-only manual player registration form for both sports. Manual entries are approved immediately and added to the upcoming auction pool and public player collection.
 - Updated Firestore rules to permit the authenticated category admin (or super admin) to create approved manual player records. Public self-registration remains subject to the existing pending-registration rules.
+
+
+## Team management reliability update – 2 January 2027
+- Replaced prompt/confirm-based team editing with a dedicated edit modal containing team name, owner name, owner mobile, current logo preview, new logo upload and remove-logo controls.
+- New logo uploads create a new approved logo record and update both the private team and public team records so the replacement is reflected on public pages.
+- Improved Add Team labels, validation, responsive field widths and duplicate-name checks.
+- Added Delete Team. Deletion is intentionally blocked when a team has players or auction spend/history; an empty team can be deleted from both `teams` and `publicTeams` in one batch and then recreated.
