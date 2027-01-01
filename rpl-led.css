@@ -304,3 +304,9 @@
 .photo-stage:hover .live-photo{transform:none!important}
 @media(max-width:900px){.photo-stage{width:min(62vw,390px);height:min(70vw,430px)}}
 @media(max-width:520px){.photo-stage{width:min(82vw,340px);height:min(92vw,390px)}}
+
+/* 2027-01 admin request: larger complete player photo on public LED */
+.photo-stage{width:clamp(320px,36vw,500px)!important;height:clamp(380px,54vh,590px)!important}
+.photo-stage .live-photo{object-fit:contain!important;object-position:center center!important}
+@media(max-width:900px){.photo-stage{width:min(68vw,430px)!important;height:min(76vw,500px)!important}}
+@media(max-width:520px){.photo-stage{width:min(86vw,370px)!important;height:min(96vw,440px)!important}}

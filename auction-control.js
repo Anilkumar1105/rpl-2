@@ -4,7 +4,7 @@ import {collection,doc,getDoc,getDocs,query,where,orderBy,limit,onSnapshot,runTr
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('en-IN');
 let admin=null,role=null,category=null,teams=[],players=[],sets=[],currentPlayer=null,currentBid=1000,currentBidTeamId=null,paused=false,latestCurrent=null,auctionLocked=false;
 const showError=m=>{$('errorBox').textContent=m;$('errorBox').classList.remove('d-none')};
-const teamLimit=()=>category==='volleyball'?11:15,minPlayers=()=>category==='volleyball'?9:12;
+const teamLimit=()=>12,minPlayers=()=>category==='volleyball'?10:11;
 function eligible(p,unsoldPool=false){return p.category===category&&p.registrationStatus==='APPROVED'&&p.active!==false&&(unsoldPool?p.auctionStatus==='UNSOLD':(p.auctionStatus!=='SOLD'&&p.auctionStatus!=='UNSOLD'));}
 onAuthStateChanged(auth,async user=>{if(!user){location.href='./admin-login.html';return;}try{const a=await getDoc(doc(db,'admins',user.uid));if(!a.exists()||!a.data().active||!['cricket','volleyball','super'].includes(a.data().role)){await signOut(auth);location.href='./admin-login.html';return;}admin=user;role=a.data().role;category=role==='super'?(new URLSearchParams(location.search).get('category')||'volleyball'):role;$('roleLabel').textContent=role.toUpperCase()+' ADMIN';$('sportTitle').textContent=category.toUpperCase()+' AUCTION';$('displayLink').href=`./${category}-auction.html`;$('squadLimit').textContent=`${minPlayers()}–${teamLimit()}`;await loadAll();listenCurrent();}catch(e){showError(e.message);}});
 $('logoutBtn').onclick=()=>signOut(auth);

@@ -33,6 +33,54 @@ async function setPlayerActive(id,active){const p=players.find(x=>x.id===id);if(
 async function deletePlayer(id){const p=players.find(x=>x.id===id);if(!p)return;if(p.auctionStatus==="SOLD")return alert("This player has been sold in the auction. Deactivate the player instead; do not delete auction history.");if(!confirm(`Permanently delete ${p.name}? This cannot be undone. Payment proof and photo records will be retained for audit.`))return;try{await deleteDoc(doc(db,"players",id));await deleteDoc(doc(db,"publicPlayers",id));await refreshAll();alert("Player record deleted.");}catch(err){alert("Delete failed: "+err.message);}}
 
 $("playerSearch").addEventListener("input",renderPlayers);
+
+$("manualPlayerCategory").value=activeCategory;
+$("manualPlayerCategory").onchange=()=>{if(role!=="super")$("manualPlayerCategory").value=role;};
+$("manualPlayerForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const category=role==="super"?$("manualPlayerCategory").value:role;
+ const name=$("manualPlayerName").value.trim(),jerseyNumber=Number($("manualPlayerJersey").value),
+ mobile=$("manualPlayerMobile").value.trim(),jerseySize=$("manualPlayerSize").value,
+ setNumber=Number($("manualPlayerSet").value),village=$("manualPlayerVillage").value.trim(),
+ photo=$("manualPlayerPhoto").files?.[0];
+ if(!["cricket","volleyball"].includes(category)||name.length<2||name.length>70||
+    !Number.isInteger(jerseyNumber)||jerseyNumber<0||jerseyNumber>999||
+    !/^[0-9]{10}$/.test(mobile)||!jerseySize||!Number.isInteger(setNumber)||setNumber<1||setNumber>100)
+   return alert("Please enter valid player details.");
+ if(players.some(p=>p.category===category&&Number(p.jerseyNumber)===jerseyNumber&&jerseyNumber!==0))
+   return alert("This jersey number is already used in this sport. Please choose another number.");
+ if(players.some(p=>p.category===category&&p.mobile===mobile&&p.active!==false))
+   return alert("A player with this mobile number already exists in this sport.");
+ const submit=e.submitter; if(submit)submit.disabled=true;
+ try{
+   let imageDocumentId=null;
+   if(photo){
+     const dataUrl=await compress(photo);
+     const imageRef=await addDoc(collection(db,"playerImages"),{dataUrl,contentType:dataUrl.slice(5,dataUrl.indexOf(";")),category,createdAt:serverTimestamp(),visibility:"approved",uploadedByAdmin:admin.uid});
+     imageDocumentId=imageRef.id;
+   }
+   const playerRef=doc(collection(db,"players"));
+   const registrationId=`MANUAL-${category.toUpperCase()}-${playerRef.id.slice(0,8).toUpperCase()}`;
+   const playerData={name,jerseyNumber,jerseySize,mobile,village,category,setNumber,
+     registrationId,transactionId:`MANUAL-${Date.now()}`,registrationFee:0,
+     registrationStatus:"APPROVED",auctionStatus:"UPCOMING",active:true,
+     imageDocumentId,paymentProofDocumentId:null,createdAt:serverTimestamp(),
+     approvedAt:serverTimestamp(),approvedBy:admin.uid,createdByAdmin:admin.uid,
+     createdManually:true};
+   await setDoc(playerRef,playerData);
+   await setDoc(doc(db,"publicPlayers",playerRef.id),{name,jerseyNumber,jerseySize,category,
+     registrationId,imageDocumentId,auctionStatus:"UPCOMING",winningTeamId:null,
+     winningTeamName:null,soldPrice:null,createdAt:serverTimestamp()});
+   if(role==="super")activeCategory=category;
+   $("manualPlayerForm").reset();
+   $("manualPlayerCategory").value=role==="super"?category:role;
+   $("manualPlayerSet").value="1";
+   $("manualPlayerFeedback").textContent=`${name} was added to ${catLabel(category)} as an approved upcoming player.`;
+   await refreshAll();
+ }catch(err){console.error(err);alert("Could not add player: "+err.message);}
+ finally{if(submit)submit.disabled=false;}
+});
+
 async function approvePlayer(id){try{const player=players.find(p=>p.id===id);await updateDoc(doc(db,"players",id),{registrationStatus:"APPROVED",approvedAt:serverTimestamp(),approvedBy:admin.uid});if(player?.imageDocumentId)await updateDoc(doc(db,"playerImages",player.imageDocumentId),{visibility:"approved"});await setDoc(doc(db,"publicPlayers",id),{name:player.name,jerseyNumber:player.jerseyNumber,jerseySize:player.jerseySize||null,category:player.category,registrationId:player.registrationId||id,imageDocumentId:player.imageDocumentId||null,auctionStatus:player.auctionStatus||"UPCOMING",createdAt:player.createdAt||serverTimestamp()});await refreshAll();}catch(e){alert(e.message);}}
 async function rejectPlayer(id){const reason=prompt("Reason for rejection (shown to admins):");if(reason===null)return;try{await updateDoc(doc(db,"players",id),{registrationStatus:"REJECTED",rejectionReason:reason.slice(0,250),rejectedAt:serverTimestamp(),rejectedBy:admin.uid});await deleteDoc(doc(db,"publicPlayers",id));await refreshAll();}catch(e){alert(e.message);}}
 async function viewProof(id){const p=players.find(x=>x.id===id);if(!p?.paymentProofDocumentId)return alert("No proof document linked.");try{const s=await getDoc(doc(db,"paymentProofs",p.paymentProofDocumentId));if(!s.exists())return alert("Payment proof not found.");const w=window.open();if(!w)return alert("Allow pop-ups to view payment proof.");w.document.write(`<title>Payment proof</title><img src="${s.data().dataUrl}" style="max-width:100%;height:auto">`);}catch(e){alert("Could not load proof: "+e.message);}}

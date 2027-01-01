@@ -17,3 +17,9 @@
 ## Validation
 - JavaScript syntax checks passed for all project `.js` files.
 - This package has not been connected to or deployed against the live Firebase project. Please test Firestore permissions and the new transfer flow in a staging environment before production deployment.
+
+## Additional updates – 1 January 2027
+- Enlarged the LED player photo further; full image remains visible without cropping.
+- Squad limits updated: Volleyball minimum 10 / maximum 12; Cricket minimum 11 / maximum 12.
+- Added an admin-only manual player registration form for both sports. Manual entries are approved immediately and added to the upcoming auction pool and public player collection.
+- Updated Firestore rules to permit the authenticated category admin (or super admin) to create approved manual player records. Public self-registration remains subject to the existing pending-registration rules.
