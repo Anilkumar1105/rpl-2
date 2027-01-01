@@ -1,9 +1,30 @@
 import {db} from './firebase.js';
 import {doc,onSnapshot,getDoc,collection,query,where} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+// Lightweight public-display access gate. No Firestore listeners/reads start until PIN is entered.
+const RPL_DISPLAY_PIN = '955313';
+function requestDisplayPin(){
+  return new Promise(resolve=>{
+    if(sessionStorage.getItem('rpl_led_access')==='granted'){resolve(true);return;}
+    const overlay=document.createElement('div');
+    overlay.id='rplPinGate';
+    overlay.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(3,9,20,.96);display:grid;place-items:center;padding:20px;font-family:system-ui,sans-serif';
+    overlay.innerHTML=`<form id="rplPinForm" style="width:min(420px,100%);background:#132238;border:1px solid #3b526f;border-radius:18px;padding:28px;color:#fff;box-shadow:0 24px 80px #0009"><div style="font-size:12px;letter-spacing:.18em;font-weight:800;color:#ffc247">RGM SPORTS CLUB</div><h2 style="margin:8px 0 6px;font-size:25px">Public LED Screen Access</h2><p style="margin:0 0 18px;color:#aebed2;font-size:14px">Enter the access PIN to view the live auction screen.</p><label for="rplPinInput" style="display:block;margin-bottom:7px;font-size:13px">Access PIN</label><input id="rplPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="box-sizing:border-box;width:100%;padding:14px;border-radius:9px;border:1px solid #526780;background:#091424;color:white;font-size:22px;letter-spacing:.3em;text-align:center"><div id="rplPinError" style="min-height:22px;margin-top:8px;color:#ff8585;font-size:13px"></div><button type="submit" style="width:100%;padding:13px;border:0;border-radius:9px;background:#ffc247;color:#111;font-weight:800;font-size:16px">Unlock Public Screen</button></form>`;
+    document.body.appendChild(overlay);
+    const form=overlay.querySelector('#rplPinForm'),input=overlay.querySelector('#rplPinInput'),error=overlay.querySelector('#rplPinError');
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      if(input.value===RPL_DISPLAY_PIN){sessionStorage.setItem('rpl_led_access','granted');overlay.remove();resolve(true);}
+      else{error.textContent='Incorrect PIN. Please try again.';input.value='';input.focus();}
+    });
+    input.focus();
+  });
+}
+if(await requestDisplayPin()){
 const script=document.querySelector('script[data-category]');
 const category=script?.dataset.category||new URLSearchParams(location.search).get('category')||'volleyball';
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toLocaleString('en-IN');
-const min=category==='volleyball'?9:12,max=category==='volleyball'?11:15;
+const min=category==='volleyball'?10:11,max=12;
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('sportTitle').textContent=category.toUpperCase()+' AUCTION';$('squadRule').textContent='';$('squadRule').hidden=true;
 const setBadge=$('currentSetBadge');
@@ -91,3 +112,5 @@ teamBoardToggle?.addEventListener('click',()=>setTeamBoardOpen(!teamBoard?.class
 closeTeamBoard?.addEventListener('click',()=>setTeamBoardOpen(false));
 teamBoardScrim?.addEventListener('click',()=>setTeamBoardOpen(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const modal=$('teamDetailModal');if(modal&&!modal.hidden)modal.hidden=true;else setTeamBoardOpen(false);}});
+
+}
