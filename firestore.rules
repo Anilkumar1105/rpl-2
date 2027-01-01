@@ -63,7 +63,7 @@ service cloud.firestore {
     && request.resource.data.jerseySize in ['XS','S','M','L','XL','XXL','XXXL']
     && request.resource.data.mobile is string && request.resource.data.mobile.matches('^[0-9]{10}$')
     && request.resource.data.transactionId is string && request.resource.data.transactionId.size()>=4 && request.resource.data.transactionId.size()<=100
-    && request.resource.data.registrationFee is number && request.resource.data.registrationFee > 0 && request.resource.data.registrationFee <= 10000);
+    && request.resource.data.registrationFee is number && request.resource.data.registrationFee > 0 && request.resource.data.registrationFee <= 10000));
    allow update: if activeAdmin() && canManage(resource.data.category) && canManage(request.resource.data.category);
    allow delete: if activeAdmin() && canManage(resource.data.category);
   }
