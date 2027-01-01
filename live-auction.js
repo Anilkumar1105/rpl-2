@@ -48,9 +48,6 @@ function renderTeamBoard(){
 function timestampValue(v){return v?.toMillis?.()||v?.seconds*1000||0;}
 function renderAuctionInsights(){
  const sold=publicPlayers.filter(p=>p.auctionStatus==='SOLD'&&Number(p.soldPrice)>0);
- const recent=[...sold].sort((a,b)=>timestampValue(b.auctionUpdatedAt)-timestampValue(a.auctionUpdatedAt));
- const latest=recent[0];
- $('latestSoldContent').innerHTML=latest?`<div class="latest-sold-name">${safe(latest.name)} <small>#${safe(latest.jerseyNumber??'—')}</small></div><div class="latest-sold-meta">SOLD TO <b>${safe(latest.winningTeamName||'Winning team')}</b></div><div class="latest-sold-price">${money(latest.soldPrice)} <small>PTS</small></div>`:'<span class="insight-empty">Latest sold player will appear here</span>';
  const top=[...sold].sort((a,b)=>Number(b.soldPrice||0)-Number(a.soldPrice||0)).slice(0,5);
  const chips=top.map((p,i)=>`<div class="top-bid-chip"><span class="top-bid-rank">${i+1}</span><span class="top-bid-player">${safe(p.name)} <small>#${safe(p.jerseyNumber??'—')}</small><em>${safe(p.winningTeamName||'')}</em></span><b>${money(p.soldPrice)}</b></div>`);
  $('topBidsTrack').innerHTML=chips.length?chips.concat(chips).join(''):'<span class="insight-empty">Top bids will appear after players are sold</span>';

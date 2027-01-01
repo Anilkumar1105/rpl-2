@@ -297,3 +297,10 @@
  .auction-insights{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}.latest-sold-panel,.top-bids-panel{padding:10px}.top-bids-viewport{overflow-x:auto}.top-bids-track.is-moving{animation:none}
 }
 @media(max-width:520px){.team-board .team-grid{grid-template-columns:1fr!important}.team-detail-stats{grid-template-columns:1fr 1fr}}
+
+/* Requested LED photo fit: preserve the complete uploaded portrait without cropping. */
+.photo-stage{width:clamp(270px,31vw,420px);height:clamp(300px,43vh,490px)}
+.live-photo{object-fit:contain!important;transform:none!important;background:#101b2d}
+.photo-stage:hover .live-photo{transform:none!important}
+@media(max-width:900px){.photo-stage{width:min(62vw,390px);height:min(70vw,430px)}}
+@media(max-width:520px){.photo-stage{width:min(82vw,340px);height:min(92vw,390px)}}
